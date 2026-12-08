@@ -187,6 +187,30 @@ factory.
 
 No def asks for written-out reasoning, so the reasoning-scaffold pattern has no arm.
 
+### What the existing transcripts show
+
+`structure_cost.py` reads the fx transcripts (515) and the valid bench runs (85) with no
+new model calls; the tables and heuristics are in `offline-structure-cost.md`.
+
+- **The work after an implementer's first commit is a third to two thirds of its
+  cost.** Post-first-commit share of cost: 37.5% (bench implementer), 49.5% (fx
+  implementer), 62.8% (fx `implementer-max`). Commands of the named self-check
+  classes are only 6 to 16% of the calls in that phase, and 21 to 43% of transcripts
+  edit and commit again after the first commit. The classifier does not link an edit
+  to a check, so this bounds the ritual's cost; it does not show what the ritual
+  catches. `solo-no-selfcheck` measures that.
+- **Sweepers cost nothing and produced nothing measurable.** 20 sweeper transcripts
+  cost $0.44 against $1,892 of spawner cost, and no oracle reply reports a sweep
+  with a candidate count. The oracle def offers sweepers and does not require them,
+  which the guidance endorses; no arm removes them.
+- **Budgets are invisible and never bind.** 4 of 515 fx transcripts carry a budget
+  notice, and no session in either corpus exited on a timeout. The resource-signal
+  pattern does not apply here, so it has no arm.
+- **A verification rule re-wakes agents that have finished.** In bench runs
+  `implementer-self-verdict` fired 97 times and re-woke a finished implementer 68 of
+  them; `unverified-done` fired 121 times on drivers and re-woke every one. `solo-no-rules`
+  measures the first; the second is why the runner stops a driver at its DONE turn.
+
 ### What stays, and why
 
 The guidance keeps checks on finished work and keeps structure that enforces a

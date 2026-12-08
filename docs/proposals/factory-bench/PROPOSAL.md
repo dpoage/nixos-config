@@ -9,7 +9,8 @@ Status: the runner, the gate replay, and three task kinds are built: build (four
 fixtures, three curated real slices), review (two seeded tasks and their clean
 controls), and fix (written by `mkfix`; none written yet). Skill trigger cases cover
 all 15 skills. Eight ablation arms test the factory against Anthropic's 2026-12-08
-harness guidance; see "Unhobbling". Live runs wait for model quota.
+harness guidance; see "Unhobbling". The build ablations have run; review and fix
+ablations wait for quota.
 Bead: `nc-kif`.
 
 ## Why rounds are slow: what the fx records show
@@ -247,10 +248,42 @@ Five runs per cell, paired, on one model per role:
    `review-pool`, `review-ledger` and both clean controls.
 3. Fix: `fix-loop` and `fix-loop-no-selfcheck`, once `mkfix` has written fix tasks.
 
-A smoke run of `solo-no-selfcheck` on `toy-intervals` (implementer and driver on
-`anthropic/claude-sonnet-5-5`, 2026-12-08) passed 30 of 30 for $0.18 in 34 seconds. The
-worker's transcript carried the derived def: the replacement reply section and no
-self-check section. One run is a check of the wiring, not a result.
+### Build results (2026-12-08)
+
+Implementer and driver on `anthropic/claude-sonnet-5-5`, five valid runs per cell (six
+for `solo-goal` on `toy-pool`), paired by rep. Two runs were void, each because a driver
+started a second agent, and were rerun. Total spend $17.64.
+
+| Arm | `toy-ledger` $ | `toy-ratelimit` $ | `toy-pool` $ | Cost change against `solo`, 3 tasks | 95% interval | Rule |
+|---|---|---|---|---|---|---|
+| `solo` | 0.38 | 0.19 | 0.37 | — | — | — |
+| `solo-no-selfcheck` | 0.24 | 0.14 | 0.37 | -21% | -25% to -16% | passes |
+| `solo-goal` | 0.25 | 0.13 | 0.32 | -25% | -29% to -20% | passes |
+| `solo-no-rules` | 0.34 | 0.17 | 0.39 | -4% | -12% to +4% | no cost gain shown |
+
+Every run of every arm passed every hidden test, so the score difference is zero with
+no spread. The costs include the driver, about $0.05 to $0.10 a run in every arm; the
+worker layer alone fell by 43% on `toy-ledger` under `solo-no-selfcheck` ($0.30 to
+$0.17).
+
+What this shows and what it does not:
+
+- **The self-check and the step-list def cost a fifth to a quarter of a build, with
+  no loss in hidden tests.** The rewritten def (`solo-goal`) saves at least as much as
+  removing the self-check alone, and the intervals overlap: most of the saving is the
+  self-check.
+- **The rules arm measured nothing.** On Sonnet, `implementer-self-verdict` and
+  `unverified-done` did not fire in any `solo` worker transcript (one injection in 15
+  runs, from `rationalized-shortcut`). The 97 firings in the offline data came from
+  Haiku and deepseek implementers. The rule cost depends on the implementer model.
+- **Hidden tests cannot see what the self-check is for.** Its items target what seats
+  reject: untested defaults, false prose, scope creep. The fixtures test behavior
+  only. "Passes" here means that the rule's build-fixture conditions hold; it is not
+  a decision to change the live defs. That needs a score that a seat gives: the real
+  slices `fx-r4-s0`, `fx-r4-s3` and `fx-r4-s4` (scored by replayed blockers), or a
+  review seat on each delivered build, under the same pairs.
+- The fixtures are small, one model ran them, and five runs per cell is the minimum
+  the reporting rules allow.
 
 ## Saturation and next steps (2026-11-24)
 

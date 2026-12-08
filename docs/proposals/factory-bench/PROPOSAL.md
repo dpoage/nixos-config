@@ -8,7 +8,8 @@ review seats find?
 Status: the runner, the gate replay, and three task kinds are built: build (four
 fixtures, three curated real slices), review (two seeded tasks and their clean
 controls), and fix (written by `mkfix`; none written yet). Skill trigger cases cover
-all 15 skills. Live runs wait for open-weight model quota; see "Built on 2026-11-24".
+all 15 skills. Eight ablation arms test the factory against Anthropic's 2026-12-08
+harness guidance; see "Unhobbling". Live runs wait for model quota.
 Bead: `nc-kif`.
 
 ## Why rounds are slow: what the fx records show
@@ -160,6 +161,72 @@ Limits of these results:
   fixed. No run with the fix has completed.
 - The arms were measured with one implementer model on two small tasks. No real slice
   has run.
+
+## Unhobbling: ablations from the 2026-12-08 harness guidance
+
+Anthropic's "Unhobbling agent harnesses"
+(<https://claude.dev/blog/unhobbling-agent-harnesses/>) names structures that cost
+more than they return on current models. On its support-desk benchmark a verification
+ritual added 23% cost, a reviewer on every tool call 89%, a delegation mandate 55% and
+a booster 11%, each with no accuracy gain. It recommends running evals before and after
+removing each one and comparing score and cost. This benchmark is that eval for the
+factory.
+
+### Where the factory has each structure
+
+| Anti-pattern | In the factory | Arm, against its baseline |
+|---|---|---|
+| Verification ritual | `implementer` and `implementer-max` self-check: seven receipt items (mutant legs a/b/c, off-by-one mutants, `env -i` artifact runs, prose probes, scope diffs, gate, md5 claims) and ten fixed reply headings | `solo-no-selfcheck`, `fix-loop-no-selfcheck` |
+| Verification ritual, harness-level | TTSR rules `unverified-done`, `implementer-self-verdict`, `oracle-probe-evidence`: a judge model reads each output that the rule's regex matches, and a yes injects a reminder | `solo-no-rules`, `review-no-rules` |
+| Booster | oracle: "lean REJECT when uncertain", "You MUST build, run, and probe aggressively"; capitalized emphasis (MUST, NEVER, ONLY, ALL, STOP, BEFORE) 9 times in `implementer`, 12 in `implementer-max`, 3 in `oracle` | `review-no-lean-reject`; the `-goal` arms drop the rest |
+| Fixed process guidance | defs written as step lists; `oracle-rounds/procedure.md` (4,724 words) | `solo-goal`, `review-goal`: def bodies rewritten as goal, reasons and boundaries |
+| Fixed sub-agent roles | five role defs; a slice always goes to `implementer` | `solo-generic`: the brief goes to omp's general `task` agent |
+| Mandatory delegation | `split`: the lead must dispatch | `split` against `solo`, built before; its lead also runs on a stronger model, so the two causes are not separated |
+| Redundant intermediate review | `advisor-turn`: a reviewer on every implementer turn | built before; the first results already show it at 3.4 times the cost of `solo` |
+| No problem channel in unattended runs | void rules detect only provider errors and fence breaches | every worker brief now ends with `prompts/issues.md`; reports land in `harness_issues` |
+
+No def asks for written-out reasoning, so the reasoning-scaffold pattern has no arm.
+
+### What stays, and why
+
+The guidance keeps checks on finished work and keeps structure that enforces a
+boundary. So no arm removes:
+
+- The independent review seat on a finished slice. It is the completion check the
+  guidance recommends. Whether a slice needs two seats or one is measured already: the
+  review report pairs single-seat runs as dual reviews.
+- Worktree ownership, shared-machine hygiene, git safety and the no-merge, no-push
+  rules. Parallel workers on one host corrupt each other's state without them.
+- The status line of an implementer reply. The orchestrator routes on it; it is an
+  interface, not a ritual.
+
+### Decision rule, fixed before the runs
+
+`report --compare <ablation> <baseline>` bootstraps the score difference and the
+relative cost change over the paired tasks. An ablation is adopted into the defs when
+the low end of its score interval is above -0.02 of the task total and the high end of
+its cost interval is below zero. Removing structure needs no score gain. On a review
+task the score is defects caught; the clean controls are scored as false REJECTs and
+must not rise.
+
+The saturated fixtures stay in use for these arms: at the ceiling they still measure
+cost.
+
+### Run plan
+
+Five runs per cell, paired, on one model per role:
+
+1. Build: `solo`, `solo-no-selfcheck`, `solo-no-rules`, `solo-goal` on `toy-ledger`,
+   `toy-ratelimit` and `toy-pool`; `solo-generic` with `--model task=M` against `solo`
+   with `--model implementer=M`.
+2. Review: `review-solo`, `review-no-lean-reject`, `review-goal`, `review-no-rules` on
+   `review-pool`, `review-ledger` and both clean controls.
+3. Fix: `fix-loop` and `fix-loop-no-selfcheck`, once `mkfix` has written fix tasks.
+
+A smoke run of `solo-no-selfcheck` on `toy-intervals` (implementer and driver on
+`anthropic/claude-sonnet-5-5`, 2026-12-08) passed 30 of 30 for $0.18 in 34 seconds. The
+worker's transcript carried the derived def: the replacement reply section and no
+self-check section. One run is a check of the wiring, not a result.
 
 ## Saturation and next steps (2026-11-24)
 

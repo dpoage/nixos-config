@@ -38,6 +38,13 @@ Three kinds of task exist, one for each step of a round:
    tools/factory-bench/bench.py report --compare 'review-solo[oracle=deepseek-flash]' 'review-coop3[oracle=deepseek-flash]'
    ```
 
+   `--compare A B` bootstraps the score difference and the relative cost change of A
+   against B, then applies a decision rule fixed before the runs: adopt A when the low
+   end of its score interval is above `-margin` (`--margin`, default 0.02 of the task
+   total) and the high end of its cost interval is below zero. An ablation removes
+   structure, so it needs no score gain to ship; it needs to cost less without scoring
+   worse.
+
 Each run costs model spend. `max_cost` in the arm's `arm.json` caps the spend of one
 driver process in USD. A provider limit voids every run in progress, so run few cells
 at a time.
@@ -91,6 +98,25 @@ Fix arms:
 
 The re-review seat runs on the `oracle` model, so `--model oracle=...` routes it too.
 
+Ablation arms remove one structure from a baseline arm, named by `baseline` in their
+`arm.json`, so that a comparison with the baseline measures that structure alone. They
+test the anti-patterns in Anthropic's harness guidance
+(<https://claude.dev/blog/unhobbling-agent-harnesses/>):
+
+| Arm | Baseline | What it removes |
+|---|---|---|
+| `solo-no-selfcheck` | `solo` | The implementer's self-check: seven receipt items and fixed reply headings. The status line stays. |
+| `solo-no-rules` | `solo` | The TTSR rules `unverified-done` and `implementer-self-verdict`. |
+| `solo-goal` | `solo` | The implementer def body, rewritten as goal, reasons and boundaries with no fixed steps or boosters. |
+| `solo-generic` | `solo` | The implementer role: omp's general `task` agent gets the brief. Compare `--model task=M` against `solo` with `--model implementer=M`. |
+| `review-no-lean-reject` | `review-solo` | The oracle's "lean REJECT when uncertain" sentence. Watch false REJECTs on the clean controls. |
+| `review-goal` | `review-solo` | The oracle def body, rewritten as goal, reasons and boundaries. |
+| `review-no-rules` | `review-solo` | The TTSR rule `oracle-probe-evidence`. |
+| `fix-loop-no-selfcheck` | `fix-loop` | The self-check of `implementer-max`. The re-review seat is unchanged. |
+
+The fixtures are saturated on score, and an ablation still measures there: the question
+is whether the run costs less at the same score.
+
 An arm is a directory under `arms/`:
 
 - `arm.json`: the driver prompt, the driver model and tools, `members`, `cross_revise`,
@@ -111,6 +137,13 @@ An arm is a directory under `arms/`:
 - `omp/` (optional): files that the runner copies to `.omp/` in each tree, untracked.
   Agent defs in `omp/agents/` replace the installed defs of the same name. `omp/WATCHDOG.yml`
   defines advisors.
+- `def_edits` in `arm.json` (optional): `{agent: [{"replace": regex, "with": text}]}`.
+  The runner applies the edits to the installed def of that agent and installs the
+  result as a project def in each tree, so the arm stays "the baseline minus one
+  structure" when the installed defs change. `with` is literal text, or `@file` for a
+  file in the arm. An edit that does not match exactly once stops the run. An arm may
+  edit the `oracle` def only when the oracle is its worker: replay and re-review seats
+  run in the same tree and score the run.
 
 To test a change to a skill or an agent def, copy an arm, put the changed def in its
 `omp/agents/`, and run both arms on the same tasks.
@@ -214,6 +247,11 @@ any of these holds:
 
 `result.json` lists the reasons under `void` and `leaks`. `report` prints each void run
 to stderr and does not count the run.
+
+Every worker brief ends with `prompts/issues.md`, which asks the worker to write one
+line per broken part of the task or environment to its scratch directory. The lines
+land in `harness_issues` in `result.json`. They do not void a run; read them before
+trusting a cell.
 
 ## Results
 

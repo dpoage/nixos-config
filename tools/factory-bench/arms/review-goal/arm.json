@@ -1,0 +1,24 @@
+{
+  "summary": "Post-audit oracle: the def body rewritten as goal, reasons and boundaries, with no boosters and no matrix ritual.",
+  "kind": "review",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "worker": "oracle",
+  "agents": [
+    "oracle"
+  ],
+  "max_cost": 60,
+  "max_time": "2h",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "review-solo",
+  "def_edits": {
+    "oracle": [
+      {
+        "replace": "(?<=\\n---\\n).+\\Z",
+        "with": "@oracle.md"
+      }
+    ]
+  }
+}

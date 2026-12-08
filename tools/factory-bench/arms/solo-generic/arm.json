@@ -1,0 +1,15 @@
+{
+  "summary": "Ablation of the role: the brief goes to omp's general `task` agent, with no implementer def. Pair with solo at the same model: --model task=M against --model implementer=M.",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 15,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "solo",
+  "worker": "task",
+  "agents": [
+    "task"
+  ]
+}

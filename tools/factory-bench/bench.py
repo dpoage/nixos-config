@@ -95,12 +95,35 @@ def make_tree(task: dict, dest: Path) -> str:
     return must(["git", "rev-parse", "HEAD"], dest).strip()
 
 
+def derive_def(agent: str, edits: list[dict], arm_dir: Path) -> str:
+    """The installed def of `agent` with the arm's edits applied: an ablation is the baseline minus one structure.
+
+    Each edit replaces the one match of `replace` (a regex) with `with`, literal text or `@file` in the arm.
+    An edit that matches zero or several times stops the run: the installed def drifted from the arm.
+    """
+    text = (Path.home() / ".omp/agent/agents" / f"{agent}.md").read_text()
+    for e in edits:
+        new = e.get("with", "")
+        if new.startswith("@"):
+            new = (arm_dir / new[1:]).read_text()
+        pat = re.compile(e["replace"], re.S | re.M)
+        if len(pat.findall(text)) != 1:
+            sys.exit(f"arm {arm_dir.name}: def edit for {agent} must match once: {e['replace']!r}")
+        text = pat.sub(lambda _: new, text)
+    return text
+
+
 def overlay(arm: dict, wt: Path) -> None:
-    """Install the arm's project-level .omp overlay (agent defs, WATCHDOG.yml) untracked."""
+    """Install the arm's project-level .omp overlay (agent defs, derived defs, WATCHDOG.yml) untracked."""
     src = arm["dir"] / "omp"
-    if not src.is_dir():
+    edits = arm.get("def_edits", {})
+    if not src.is_dir() and not edits:
         return
-    shutil.copytree(src, wt / ".omp", dirs_exist_ok=True)
+    if src.is_dir():
+        shutil.copytree(src, wt / ".omp", dirs_exist_ok=True)
+    for agent, es in edits.items():
+        (wt / ".omp" / "agents").mkdir(parents=True, exist_ok=True)
+        (wt / ".omp" / "agents" / f"{agent}.md").write_text(derive_def(agent, es, arm["dir"]))
     exclude = Path(must(["git", "rev-parse", "--git-path", "info/exclude"], wt).strip())
     exclude = exclude if exclude.is_absolute() else wt / exclude
     exclude.parent.mkdir(parents=True, exist_ok=True)
@@ -565,10 +588,12 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
         brief = (task["dir"] / "brief.md").read_text()
     t0 = time.time()
 
+    issues = (HERE / "prompts" / "issues.md").read_text()
+
     def attempt(i: int, phase: str, body: str) -> dict:
         s = scratch / f"m{i}"
         s.mkdir(exist_ok=True)
-        return drive(arm, members[i], rundir, f"m{i}-{phase}", driver.replace("{BRIEF}", fill(body, members[i], s)), extra_config)
+        return drive(arm, members[i], rundir, f"m{i}-{phase}", driver.replace("{BRIEF}", fill(body + issues, members[i], s)), extra_config)
 
     reviews: list[dict] = []
     if fix:
@@ -686,6 +711,11 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
     if arm.get("expect_advisor") and not layers.get("advisor"):
         # An advisor that never produced a review did not take part: the run measured `solo`.
         result["void"].append("advisor arm, but no advisor review ran")
+    # What the workers reported as broken in the task or environment: read these before trusting a cell.
+    result["harness_issues"] = [
+        f"m{i}: {line}" for i in range(n) if (scratch / f"m{i}" / "harness-issues.txt").is_file()
+        for line in (scratch / f"m{i}" / "harness-issues.txt").read_text(errors="replace").splitlines() if line.strip()
+    ]
     for wt in members:
         (rundir / f"{wt.name}.patch").write_text(must(["git", "diff", f"{base}..HEAD"], wt))
         if "cleanup" in task:  # state the task's toolchain keeps outside the tree
@@ -778,18 +808,19 @@ def pass_hat_k(n: int, c: int, k: int) -> float | None:
     return math.comb(c, k) / math.comb(n, k) if n >= k else None
 
 
-def bootstrap(a: list[list[float]], b: list[list[float]], reps: int = 10000, seed: int = 0) -> tuple[float, float, float]:
-    """Mean over tasks of mean(a) - mean(b), with a 95% interval; runs resampled within each task."""
+def bootstrap(a: list[list[float]], b: list[list[float]], reps: int = 10000, seed: int = 0, stat=None) -> tuple[float, float, float]:
+    """Mean over tasks of stat(a, b) (default mean(a) - mean(b)), with a 95% interval; runs resampled within each task."""
+    stat = stat or (lambda x, y: statistics.mean(x) - statistics.mean(y))
     rng = random.Random(seed)
-    point = statistics.mean(statistics.mean(x) - statistics.mean(y) for x, y in zip(a, b))
+    point = statistics.mean(stat(x, y) for x, y in zip(a, b))
     draws = sorted(
-        statistics.mean(statistics.mean(rng.choices(x, k=len(x))) - statistics.mean(rng.choices(y, k=len(y))) for x, y in zip(a, b))
+        statistics.mean(stat(rng.choices(x, k=len(x)), rng.choices(y, k=len(y))) for x, y in zip(a, b))
         for _ in range(reps)
     )
     return point, draws[int(0.025 * reps)], draws[int(0.975 * reps) - 1]
 
 
-def cmd_report(runs: Path, compare: list[str] | None, k: int) -> None:
+def cmd_report(runs: Path, compare: list[str] | None, k: int, margin: float) -> None:
     rows = load_runs(runs)
     mean = statistics.mean
     kinds = {task: load_task(task).get("kind", "build") for task, _ in rows}
@@ -824,15 +855,30 @@ def cmd_report(runs: Path, compare: list[str] | None, k: int) -> None:
         tasks = sorted(t for t, label in rows if label == a and (t, b) in rows)
         if not tasks:
             sys.exit(f"no task has runs of both {a!r} and {b!r}")
-        print(f"\n## {a} minus {b}, score as a fraction of the task total, 95% bootstrap interval\n")
-        print("| Task | Runs | Difference | Low | High |")
-        print("|---|---|---|---|---|")
-        for t in tasks:
-            d, lo, hi = bootstrap([[frac(r) for r in rows[(t, a)]]], [[frac(r) for r in rows[(t, b)]]])
-            print(f"| {t} | {len(rows[(t, a)])} vs {len(rows[(t, b)])} | {d:+.3f} | {lo:+.3f} | {hi:+.3f} |")
+        score = lambda t, c: [frac(r) for r in rows[(t, c)]]
+        cost = lambda t, c: [r["cost"] for r in rows[(t, c)]]
+        ratio = lambda x, y: statistics.mean(x) / statistics.mean(y) - 1 if statistics.mean(y) else 0.0
+        print(f"\n## {a} against {b}, 95% bootstrap intervals\n")
+        print("Score: difference of the fraction of the task total. Cost: relative change of the mean spend per run.\n")
+        print("| Task | Runs | Score diff | Low | High | Cost change | Low | High |")
+        print("|---|---|---|---|---|---|---|---|")
+        cells = [(t, [score(t, a)], [score(t, b)], [cost(t, a)], [cost(t, b)]) for t in tasks]
         if len(tasks) > 1:
-            d, lo, hi = bootstrap([[frac(r) for r in rows[(t, a)]] for t in tasks], [[frac(r) for r in rows[(t, b)]] for t in tasks])
-            print(f"| all {len(tasks)} tasks, equal weight | - | {d:+.3f} | {lo:+.3f} | {hi:+.3f} |")
+            cells.append((f"all {len(tasks)} tasks, equal weight", [score(t, a) for t in tasks], [score(t, b) for t in tasks],
+                          [cost(t, a) for t in tasks], [cost(t, b) for t in tasks]))
+        for name, sa, sb, ca, cb in cells:
+            runs_n = f"{len(sa[0])} vs {len(sb[0])}" if len(sa) == 1 else "-"
+            d, lo, hi = bootstrap(sa, sb)
+            cd, clo, chi = bootstrap(ca, cb, stat=ratio)
+            print(f"| {name} | {runs_n} | {d:+.3f} | {lo:+.3f} | {hi:+.3f} | {cd:+.0%} | {clo:+.0%} | {chi:+.0%} |")
+        # The decision rule is fixed before the runs: an ablation ships when it is no worse by more than
+        # the margin and its cost interval lies below zero. Removing structure needs no score gain.
+        d, lo, _ = bootstrap(cells[-1][1], cells[-1][2])
+        _, _, chi = bootstrap(cells[-1][3], cells[-1][4], stat=ratio)
+        not_worse, cheaper = lo >= -margin, chi < 0
+        verdict = "adopt" if not_worse and cheaper else "keep baseline" if not not_worse else "no cost gain shown"
+        print(f"\nDecision (margin {margin:.2f}): score low {lo:+.3f} {'>=' if not_worse else '<'} -{margin:.2f}; "
+              f"cost high {chi:+.0%} {'<' if cheaper else '>='} 0 -> {verdict} {a}")
 
 
 def review_report(rows: dict, kinds: dict) -> None:
@@ -1007,8 +1053,9 @@ def main() -> None:
     run.add_argument("--driver-model", help="run the arm's driver (in `split`, the lead) on this model")
     rep = sub.add_parser("report")
     rep.add_argument("--runs", type=Path, default=RUNS)
-    rep.add_argument("--compare", nargs=2, metavar="CONFIG", help="bootstrap the score difference of two configs, as the Config column names them")
+    rep.add_argument("--compare", nargs=2, metavar="CONFIG", help="bootstrap the score and cost differences of two configs, as the Config column names them")
     rep.add_argument("--k", type=int, default=3, help="k of the pass^k column")
+    rep.add_argument("--margin", type=float, default=0.02, help="non-inferiority margin of --compare, as a fraction of the task total")
     mk = sub.add_parser("mkfix", help="write a fix task from a build that fails hidden tests; costs one review seat")
     mk.add_argument("--fixture", required=True)
     mk.add_argument("--patch", type=Path, required=True, help="the build, as a diff against the fixture's repo (a run's wt<N>.patch)")
@@ -1024,7 +1071,7 @@ def main() -> None:
     if a.cmd == "selftest":
         cmd_selftest(a.tasks)
     elif a.cmd == "report":
-        cmd_report(a.runs, a.compare, a.k)
+        cmd_report(a.runs, a.compare, a.k, a.margin)
     elif a.cmd == "mkfix":
         cmd_mkfix(a.fixture, a.patch.resolve(), a.name, model_config(dict(m.split("=", 1) for m in a.model)), a.driver_model)
     elif a.cmd == "trigger":
@@ -1036,6 +1083,9 @@ def main() -> None:
             sys.exit(f"arm {arm['name']} is for {arm.get('kind', 'build')} tasks; task {task['name']} is a {task.get('kind', 'build')} task")
         if arm.get("members", 1) != 1 and task.get("kind") in ("review", "fix"):
             sys.exit(f"arm {arm['name']} has several members; a {task['kind']} task scores one tree")
+        if "oracle" in arm.get("def_edits", {}) and arm.get("worker") != "oracle":
+            # Replay and re-review seats run in the same tree: an edited oracle there would move the scorer.
+            sys.exit(f"arm {arm['name']} edits the oracle def, but its oracle seats score the run, not take part in it")
         if a.driver_model:
             arm["driver_model"] = a.driver_model
         advisor = None
@@ -1047,7 +1097,7 @@ def main() -> None:
         extra = model_config(models, advisor)
         for i in range(a.reps):
             r = run_once(task, arm, i, extra, models)
-            print(json.dumps({k: r[k] for k in ("task", "arm", "rep", "hidden", "hidden_all", "wall_s", "cost", "cost_by_layer", "cost_by_model", "void", "leaks")}))
+            print(json.dumps({k: r[k] for k in ("task", "arm", "rep", "hidden", "hidden_all", "wall_s", "cost", "cost_by_layer", "cost_by_model", "void", "leaks", "harness_issues")}))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,23 @@
+{
+  "summary": "Post-audit implementer: the def body rewritten as goal, reasons and boundaries, with no fixed steps, receipts or boosters.",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 15,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "solo",
+  "def_edits": {
+    "implementer": [
+      {
+        "replace": "runs the self-check its definition names, commits, and reports the hash with the self-check receipts",
+        "with": "commits, and reports the hash with what it checked"
+      },
+      {
+        "replace": "(?<=\\n---\\n).+\\Z",
+        "with": "@implementer.md"
+      }
+    ]
+  }
+}

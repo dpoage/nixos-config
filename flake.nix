@@ -173,5 +173,9 @@
             ./ci/example-work.nix
           ];
         }).config.system.build.toplevel;
+
+      # Byte cap on agent-facing prose; any repository: `nix run <this flake>#prose-budget`.
+      packages.${system}.prose-budget =
+        nixpkgs.legacyPackages.${system}.callPackage ./overlays/personal/prose-budget.nix { };
     };
 }

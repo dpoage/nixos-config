@@ -134,6 +134,9 @@ APPROVE. The cost is the whole loop, split into build, review and fix layers.
 | `loop-seat-goal` | `loop-solo` | The seat's def, rewritten as goal, reasons and boundaries. |
 | `loop-seat-family` | `loop-solo` | The seat probes each defect's whole class of inputs in the same review. |
 | `loop-fix-family` | `loop-solo` | The fixer closes each finding's class of inputs, not the one input. |
+| `loop-impl-family` | `loop-solo` | The implementer tests each property's class of inputs before it reports. |
+| `loop-rereview-delta` | `loop-solo` | The re-review gates on the earlier findings and the fix diff's hunks only. A defect that was already in the build goes to a `followups` list and starts no round. |
+| `loop-cover-delta` | `loop-solo` | `loop-rereview-delta`, plus a first review told to cover every numbered property's class of inputs, since it is the only full review. |
 
 Route the seat and the fixer with `--model oracle=...` and `--model implementer-max=...`.
 To ask whether a stronger implementer is cheaper per correct APPROVE, run `loop-solo`
@@ -156,6 +159,9 @@ An arm is a directory under `arms/`:
   - `loop` (build arms): `{"cap": N, "fixer": "<agent>"}` runs the review loop after the
     build. `agents` must include the fixer. A loop arm may edit the `oracle` def: its
     seats are part of the process under test, and hidden tests score it.
+    `"rereview_prompt": "<file in prompts/>"` replaces the re-review brief
+    (`rereview-seat.md`). A verdict may then carry `followups`, which never gate; the
+    result counts them in `loop.followups`.
 - `config.yml` (optional): an omp config overlay for the run. To measure what a skill
   adds, run two arms that differ only in a `config.yml` with
   `skills: {ignoredSkills: [<skill>]}`.
@@ -184,6 +190,26 @@ A task is a directory with a `task.json`. The runner replaces `{WORKTREE}` and
 | Build, real slice | `repo` and `base` in `task.json` name a repository and a commit. The runner copies that commit into a new one-commit repository. | `hidden/blockers.md` lists the blockers that review seats found on the first build. An `oracle` agent probes each blocker on the new build. | see below |
 | Review | The fixture's base, then one commit: `slice.patch` with the `defects` of `task.json` seeded | `defects/<id>/`: `defect.json` (code edits, and the visible tests to remove) and `witness.py` | `tasks/review-pool` |
 | Fix | The fixture's base, then one commit: `start.patch`, a real build that fails hidden tests | The fixture's hidden tests. `verdict/` holds the REJECT the fixer answers. | written by `mkfix` |
+
+The loop fixtures are `toy-ledger`, `toy-ratelimit`, `toy-pool`, `toy-sched` and
+`toy-variants` (brownfield: the change lands in existing code).
+
+A seat that finds a defect the hidden tests miss has found a hole in the hidden tests.
+Two commands close such holes:
+
+```
+./bench.py harvest toy-ledger            # probe every seat finding of the task's loop runs on reference/
+./bench.py rescore toy-ledger --write    # score the stored builds again under the changed hidden tests
+```
+
+`harvest` prints, per finding, whether its property holds on the reference solution. A
+property that holds there and that the brief determines is a candidate hidden test; one
+that fails there is a defect in the reference or a claim the brief does not support.
+`rescore` applies each stored `wt<N>.patch` (and a loop run's `first.patch`) to the
+task's base and runs the hidden tests. With `--write` the new score replaces `hidden`
+in `result.json`, the old one moves to `hidden_before`, and the loop flags follow. A
+loop run from before `first.patch` was stored has no first-build score under the new
+tests: its `reject_of_clean` is unknown, and `report` counts it as such.
 
 ### Review tasks
 
@@ -291,7 +317,8 @@ Each run writes a directory under `~/.cache/factory-bench/runs`, or under
   (driver, worker, advisor, review). `versions` records the omp version and a digest of
   the installed agent defs, the installed skills, the harness, the arm and the task.
   Two results with different digests measured different things.
-- `wt<N>.patch`: the diff of each member.
+- `wt<N>.patch`: the diff of each member. A loop run also keeps `first.patch`, the
+  build before any fix round.
 - `seat/` (review) and `review<N>/` (fix with re-review): each verdict and its probes.
 - `sessions-*`: every transcript of the run.
 
@@ -314,6 +341,10 @@ means, so a high count points at an ambiguous brief.
   all tasks, with a 95% bootstrap interval. The interval resamples the runs of each
   configuration. With few runs and no spread it shrinks to a point, which shows that
   the runs agree, not that the difference is certain.
+- With `--compare A B` on loop configurations, a `Loop decision`: the differences in
+  fix rounds, first-pass APPROVE rate, final score and whole-loop cost with their
+  intervals, the false APPROVE counts, a PASS or FAIL per criterion, and `adopt` only
+  when every criterion passes.
 
 ## Gate replay
 

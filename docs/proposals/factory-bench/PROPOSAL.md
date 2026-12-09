@@ -263,7 +263,26 @@ hidden test is a loop the tests do not justify (its findings are read by hand).
 | `loop-advisor-end` | Does a strong in-session review before handoff prevent loops? |
 | `loop-seat-no-lean-reject` | Does the "lean REJECT" sentence start loops that hidden tests do not justify, and does removing it let defects through? |
 | `loop-seat-goal` | The same for the whole rewritten oracle def. |
+| `loop-seat-family` | Does a seat that probes each defect's whole class in its first review end loops sooner? |
+| `loop-fix-family` | Does a fixer that closes each finding's class, not its one input, end loops sooner? |
 | `loop-solo` with `--model implementer=<stronger>` | Is a stronger implementer cheaper per correct APPROVE? The build is a tenth of the spend, so it can cost much more if it loops less. |
+
+Two `loop-solo` runs on `toy-ledger` (2026-12-08; seat, fixer and driver on
+`claude-sonnet-5-5`) check the wiring and already show one loop mechanism:
+
+- Sonnet implementer: the build passed 57 of 57, and the seat APPROVEd it on the first
+  review. $0.65, of which the seat was $0.29.
+- Haiku implementer: the build passed 53 of 57, and the seat REJECTed with four
+  findings that match the four failing hidden tests. After the first fix round all 57
+  passed, yet each re-review REJECTed on a new defect the hidden tests do not cover: an
+  amount with a trailing newline that the regex accepts, then a 40-digit sum that
+  Decimal's 28-digit context rounds to zero. The loop ended at the cap on REJECT. $2.08:
+  build $0.95, review $0.78, fix $0.35.
+
+So a loop is not only a fix that fails: each re-review can find a new defect of the
+same family that the first review did not probe. A first review that sweeps the whole
+family of each finding, or a fixer that closes the family instead of the instance,
+would end such loops sooner: `loop-seat-family` and `loop-fix-family` test the two.
 
 ### Decision rule, fixed before the runs
 
@@ -278,7 +297,7 @@ caught; the clean controls are scored as false REJECTs and must not rise.
 
 Five runs per cell, paired, on one model per role:
 
-1. Loops: the five loop arms on `toy-ledger`, `toy-ratelimit` and `toy-pool`, and
+1. Loops: the seven loop arms on `toy-ledger`, `toy-ratelimit` and `toy-pool`, and
    `loop-solo` with a stronger implementer.
 2. Review: `review-solo`, `review-no-lean-reject`, `review-goal`, `review-no-rules` on
    `review-pool`, `review-ledger` and both clean controls.

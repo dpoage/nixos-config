@@ -132,6 +132,8 @@ APPROVE. The cost is the whole loop, split into build, review and fix layers.
 | `loop-advisor-end` | `loop-solo` | A strong advisor reviews once when the implementer tries to finish. |
 | `loop-seat-no-lean-reject` | `loop-solo` | The seat's "lean REJECT when uncertain" sentence, removed. |
 | `loop-seat-goal` | `loop-solo` | The seat's def, rewritten as goal, reasons and boundaries. |
+| `loop-seat-family` | `loop-solo` | The seat probes each defect's whole class of inputs in the same review. |
+| `loop-fix-family` | `loop-solo` | The fixer closes each finding's class of inputs, not the one input. |
 
 Route the seat and the fixer with `--model oracle=...` and `--model implementer-max=...`.
 To ask whether a stronger implementer is cheaper per correct APPROVE, run `loop-solo`

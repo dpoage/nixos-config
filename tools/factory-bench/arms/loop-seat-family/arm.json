@@ -1,0 +1,27 @@
+{
+  "summary": "loop-solo with the first seat told to probe each defect's whole class in the same review: do loops end sooner without false APPROVEs?",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 30,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "loop-solo",
+  "agents": [
+    "implementer",
+    "implementer-max"
+  ],
+  "loop": {
+    "cap": 2,
+    "fixer": "implementer-max"
+  },
+  "def_edits": {
+    "oracle": [
+      {
+        "replace": "^(?=# Verdict contract \\(mandatory\\)\\n)",
+        "with": "@family.md"
+      }
+    ]
+  }
+}

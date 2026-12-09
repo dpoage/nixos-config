@@ -407,6 +407,51 @@ tracked list: a defect the first review missed no longer blocks the slice. The
 measured quality is held without fixing the follow-ups; with them fixed in one
 batch it can only be higher, at the cost of that batch.
 
+**What the fx rounds say about the mechanism.** The live rounds ran the real roles, so
+their re-reviews show whether Opus seats gate on older defects too. A subagent read
+the 25 distinct re-reviews of the R2 and fx-r4 rounds that ended on REJECT and
+classed each of their 31 blockers from the seat's wording and `git blame` on the cited
+lines:
+
+| Class of blocker | Blockers |
+|---|---|
+| In lines the fix round added or changed | 15 |
+| Older than the fix, and not named by the seat's earlier verdict | 8 |
+| Prose, or acceptance evidence | 5 |
+| Cannot be told apart | 3 |
+| An earlier blocker still open | 0 |
+
+Eight of the 25 REJECTs carried nothing but an older defect: a third of the fix rounds
+that a re-review started would not have started under the delta gate. Half the blockers
+are fix-introduced, and the delta gate keeps those. The classes are one reader's
+judgment, and the count of re-reviews that APPROVEd was not established, so this is a
+lead on the size of the effect, not a measurement.
+
+**Real roles: not confirmed.** Sonnet implementer, fixer and driver; Opus seats.
+
+The fixtures cannot show it (above), so the confirmation ran on the real slice
+`fx-r4-s0`. Two arms of a whole loop are the same process until the first re-review,
+so a difference between them in whole-loop runs is mostly the first review's own
+variance. A seeded task removes that: `fx-r4-s0-fix` starts every run from one stored
+Sonnet build and the one Opus REJECT of it (B1: exit code -1 and signal 0 are
+representable), so the arms differ from the first step. Three pairs:
+
+| Arm | Fix rounds | Final verdict | B1 at the end (replay seat) | False APPROVE | $ per run |
+|---|---|---|---|---|---|
+| `loop-solo` | 1, 1, 1 | APPROVE, APPROVE, APPROVE | violated, violated, holds | 2 of 3 | 1.35 |
+| `loop-rereview-delta` | 1, 1, 2 | APPROVE, APPROVE, REJECT at the cap | violated, violated, holds | 2 of 3 | 1.53 |
+
+- The baseline's full re-review started no second round in three runs, so there was
+  nothing for a delta gate to cut. The one second round is in the delta arm: its
+  re-review re-ran the B1 probe, found that the zero literal `ProcessKilledBySignal{}`
+  still gives signal 0, and REJECTed; the next re-review REJECTed a doc claim that the
+  second fix added. Both are gates the delta rule keeps (an earlier finding that still
+  fails, a defect in the fix diff), and the build it ended on is the one of that arm
+  that holds B1.
+- With these roles the loop's failure is the opposite of the proxy's. Four of the six
+  fixes were APPROVEd while the replay seat still breaks B1 through that zero literal.
+  The Opus re-review does not over-sample the build; it under-probes the fix.
+
 
 ### Decision rule, fixed before the runs
 

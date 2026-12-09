@@ -576,6 +576,10 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
     n = arm.get("members", 1)
     members = [rundir / f"wt{i}" for i in range(n)]
     base = ""
+    if "setup" in task:  # host state the task's brief names outside the tree, such as a pinned toolchain
+        rc, out = sh(task["setup"], env=os.environ | {"TASK_DIR": str(task["dir"])})
+        if rc:
+            sys.exit(f"task {task['name']}: setup failed: {out[-500:]}")
     for wt in members:
         base = review_tree(task, wt, task["defects"]) if review else fix_tree(task, wt) if fix else make_tree(task, wt)
         overlay(arm, wt)

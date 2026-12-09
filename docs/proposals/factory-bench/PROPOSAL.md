@@ -284,6 +284,16 @@ same family that the first review did not probe. A first review that sweeps the 
 family of each finding, or a fixer that closes the family instead of the instance,
 would end such loops sooner: `loop-seat-family` and `loop-fix-family` test the two.
 
+One real slice ran too: `solo` on `fx-r4-s0`, implementer, driver and replay seat on
+`claude-sonnet-5-5`, 2026-12-08. The build took 68 minutes under Bazel and $1.82; the
+replay seat ($0.71) found that it repeats the one code blocker a historical seat
+found on the first build (B1: the `ProcessExited` status variants). So the real
+slice does what the fixtures cannot: a current model's first build would still have
+started a fix round. The worker also reported two task defects through
+`harness_issues`: `/tmp/fx-r1/bin/aspectw`, which the brief names for format and
+Gazelle checks, was gone after a reboot (the task now restores it in `setup`), and the
+brief's test count of 719 did not match its own measurement.
+
 ### Decision rule, fixed before the runs
 
 `report --compare <arm> <baseline>` bootstraps the score difference and the relative

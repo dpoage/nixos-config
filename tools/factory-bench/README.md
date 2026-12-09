@@ -237,6 +237,10 @@ separated by colons.
 A real-slice task runs the toolchain of its repository. Do not run one on a host where a
 round is in progress: the load fails that round's timing-sensitive tests.
 
+`setup` in `task.json` is a shell command the runner runs before it builds the trees,
+for host state that the brief names outside the tree. The fx-r4 tasks use it to restore
+`/tmp/fx-r1/bin` (the pinned Aspect CLI) from the corpus after a reboot clears `/tmp`.
+
 `forbidden` in `task.json` lists path fragments that hold the answer. A run whose
 workers touch one of them lists the hits under `leaks` in its result. Review and fix
 tasks forbid `tools/factory-bench`, which holds their defects and witnesses.

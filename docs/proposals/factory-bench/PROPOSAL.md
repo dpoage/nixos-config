@@ -285,7 +285,7 @@ family of each finding, or a fixer that closes the family instead of the instanc
 would end such loops sooner: `loop-seat-family` and `loop-fix-family` test the two.
 
 One real slice ran too: `solo` on `fx-r4-s0`, implementer, driver and replay seat on
-`claude-sonnet-5-5`, 2026-12-08. The build took 68 minutes under Bazel and $1.82; the
+`claude-sonnet-5-5`, 2026-12-08. The run took 68 minutes under Bazel; the build cost $1.82, the
 replay seat ($0.71) found that it repeats the one code blocker a historical seat
 found on the first build (B1: the `ProcessExited` status variants). So the real
 slice does what the fixtures cannot: a current model's first build would still have

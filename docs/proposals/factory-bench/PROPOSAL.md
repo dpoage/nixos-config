@@ -284,6 +284,28 @@ same family that the first review did not probe. A first review that sweeps the 
 family of each finding, or a fixer that closes the family instead of the instance,
 would end such loops sooner: `loop-seat-family` and `loop-fix-family` test the two.
 
+### Loop pilot (2026-12-08)
+
+`loop-solo` against `loop-seat-family` on `toy-ledger`: Haiku implementer (so that the
+first build has defects to find), Sonnet seat, fixer and driver. Three runs of
+`loop-seat-family`; four of `loop-solo`, including the wiring run above. $9.56 for the
+six new runs.
+
+| Arm | Runs | First-pass APPROVE | Fix rounds, mean | Correct APPROVE | False APPROVE | Ended on REJECT | Review $ | Fix $ | Total $ | $ per correct APPROVE |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `loop-solo` | 4 | 0 | 1.8 | 2 | 1 | 1 | 0.60 | 0.37 | 1.78 | 3.57 |
+| `loop-seat-family` | 3 | 0 | 1.3 | 3 | 0 | 0 | 0.51 | 0.29 | 1.50 | 1.50 |
+
+- Every first review REJECTed, with three to five findings, against builds that failed
+  three to six hidden tests. The seat's first review is accurate on this task.
+- A seat told to probe each defect's class needed fewer fix rounds (two runs of three
+  ended after one), and every loop ended on a correct APPROVE. `loop-solo` had one
+  false APPROVE (55 of 57 hidden tests) and one loop that hit the cap on a new sibling
+  defect.
+- Cost change against `loop-solo`: -16%, 95% interval -34% to +9%. The decision rule
+  does not adopt it: three and four runs cannot exclude no change. The direction
+  matches the mechanism the wiring run showed, and the cell is the first to extend.
+
 One real slice ran too: `solo` on `fx-r4-s0`, implementer, driver and replay seat on
 `claude-sonnet-5-5`, 2026-12-08. The run took 68 minutes under Bazel; the build cost $1.82, the
 replay seat ($0.71) found that it repeats the one code blocker a historical seat

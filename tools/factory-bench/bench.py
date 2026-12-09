@@ -1125,7 +1125,7 @@ def loop_report(rows: dict) -> None:
             f"| {task} | {label} | {len(rs)} | {sum(x['first_verdict'] == 'APPROVE' for x in L)}/{len(rs)} "
             f"| {sum(x['reject_of_clean'] is True for x in L)}{unknown} | {mean(x['fix_rounds'] for x in L):.1f} "
             f"| {sum(x['final_verdict'] == 'APPROVE' for x in L)}/{len(rs)} | {sum(x['false_approve'] for x in L)} "
-            f"| {total - review - fixc:.2f} | {review:.2f} | {fixc:.2f} | {total:.2f} "
+            f"| {max(total - review - fixc, 0.0):.2f} | {review:.2f} | {fixc:.2f} | {total:.2f} "
             f"| {f'{sum(r['cost'] for r in rs) / correct:.2f}' if correct else '-'} |"
         )
     print("\nA correct APPROVE ends the loop with every hidden test passing. A REJECT of a hidden-clean build starts a"

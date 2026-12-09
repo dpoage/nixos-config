@@ -600,6 +600,10 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
             sys.exit(f"task {task['name']}: setup failed: {out[-500:]}")
     for wt in members:
         base = review_tree(task, wt, task["defects"]) if review else fix_tree(task, wt) if fix else make_tree(task, wt)
+        if "start" in task:  # a stored first build that a stored first review REJECTed: the loop starts at the fix round
+            must(["git", "apply", "--whitespace=nowarn", str(task["dir"] / task["start"]["patch"])], wt)
+            must(["git", "add", "-A"], wt)
+            must(["git", "commit", "-qm", "build"], wt)
         overlay(arm, wt)
     head = must(["git", "rev-parse", "HEAD"], members[0]).strip()
     if review or fix:
@@ -651,15 +655,22 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
         shutil.copytree(task["dir"] / "verdict", verdict)
         drives, final, iterations = fix_loop(verdict, head, arm.get("loop_cap", 1), arm.get("rereview", False), driver)
     else:
-        with concurrent.futures.ThreadPoolExecutor(n) as pool:
-            drives = list(pool.map(lambda i: attempt(i, "build", brief), range(n)))
+        if "start" in task:
+            drives = []
+        else:
+            with concurrent.futures.ThreadPoolExecutor(n) as pool:
+                drives = list(pool.map(lambda i: attempt(i, "build", brief), range(n)))
         if "loop" in arm:
             # The slice's whole review loop: a seat on the build, then fix rounds by the fixer until APPROVE
             # or the cap. Hidden tests stay the ground truth, so a seat's verdict is scored, not trusted.
             built = must(["git", "rev-parse", "HEAD"], members[0]).strip()
             # Kept so that `rescore` can score the first build again when the hidden tests change.
-            (rundir / "first.patch").write_text(must(["git", "diff", f"{base}..{built}"], members[0]))
-            first = seat("review0", seat_prompt("review-seat.md", task).replace("{BASE}", base).replace("{BRIEF}", fixture_brief))
+            (rundir / "first.patch").write_text(must(["git", "diff", "--binary", f"{base}..{built}"], members[0]))
+            if "start" in task:
+                first = scratch / "review0"
+                shutil.copytree(task["dir"] / task["start"]["verdict"], first)
+            else:
+                first = seat("review0", seat_prompt("review-seat.md", task).replace("{BASE}", base).replace("{BRIEF}", fixture_brief))
             # A seat-scored task has no hidden tests to score the first build with: only the end state is replayed.
             first_passed = None if task.get("scorer") == "seat" else score_hidden(task, members[0], scratch)["passed"]
             loop = {"first_verdict": read_verdict(first), "first_findings": len(verdict_probes(first)),
@@ -1308,6 +1319,8 @@ def main() -> None:
             sys.exit(f"arm {arm['name']} has several members; a {task['kind']} task scores one tree")
         if "loop" in arm and (task.get("kind", "build") != "build" or arm.get("members", 1) != 1):
             sys.exit(f"arm {arm['name']} runs a review loop: it needs a build task and one member")
+        if "start" in task and "loop" not in arm:
+            sys.exit(f"task {task['name']} starts at a REJECTed build: it needs a loop arm")
         if "loop" in arm and task.get("scorer") == "seat" and "oracle" in arm.get("def_edits", {}):
             # A real slice is scored by a replay seat in the same tree: an edited oracle def would move the scorer.
             sys.exit(f"arm {arm['name']} edits the oracle def, and an oracle seat scores task {task['name']}")

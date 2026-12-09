@@ -194,6 +194,13 @@ A task is a directory with a `task.json`. The runner replaces `{WORKTREE}` and
 The loop fixtures are `toy-ledger`, `toy-ratelimit`, `toy-pool`, `toy-sched` and
 `toy-variants` (brownfield: the change lands in existing code).
 
+A build task with `"start": {"patch": "start.patch", "verdict": "verdict"}` in its
+`task.json` starts a loop arm at the fix round: the runner applies the stored first
+build, takes the stored REJECT (a `verdict.json` and its `findings/`) as the first
+review, and runs fix rounds and re-reviews from there. Two arms then answer the same
+REJECT of the same build, so their fix rounds differ only by what the arms change.
+Make one from a loop run: its `first.patch` and its `review0/`.
+
 A seat that finds a defect the hidden tests miss has found a hole in the hidden tests.
 Two commands close such holes:
 

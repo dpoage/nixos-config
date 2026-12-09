@@ -1,0 +1,27 @@
+{
+  "summary": "loop-solo with the implementer told to treat each brief property as a class of inputs and probe its siblings before committing: does the first build pass review more often?",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 30,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "loop-solo",
+  "agents": [
+    "implementer",
+    "implementer-max"
+  ],
+  "loop": {
+    "cap": 2,
+    "fixer": "implementer-max"
+  },
+  "def_edits": {
+    "implementer": [
+      {
+        "replace": "^(?=# Before you reply: the self-check\\n)",
+        "with": "@family.md"
+      }
+    ]
+  }
+}

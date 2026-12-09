@@ -349,12 +349,63 @@ seat finding of a task's loop runs on the reference solution:
 | `toy-pool` | 27 | 1 |
 | `toy-ratelimit` | 7 | 4 |
 
-The failures on the reference were real reference defects (exact sums past 28 digits,
-whitespace environment values) and were fixed. The brief-determined properties became
+Some failures on the reference were real reference defects (exact sums past 28 digits,
+whitespace environment values), now fixed; the rest claim what the brief does not
+determine. The brief-determined properties became
 hidden tests: `toy-ledger` 57 to 82, `toy-ratelimit` 32 to 43, `toy-pool` 116 to 123.
 `bench.py rescore --write` scored every stored build again. Final builds that the old
 suites passed fully now fail one to six tests, so a loop that ended on APPROVE with such
 a build is counted as the false APPROVE it was.
+
+**Where the second round comes from.** In the `loop-solo` runs with two fix rounds, the
+re-review's REJECT named a defect that was already in the first build and that the
+first review had not reported. None repeated a finding the fix had failed to close;
+one named a sibling input of a closed finding (`nan` after `inf`).
+The bench's re-review brief asks for a full review of the slice. The live `oracle` def
+already scopes a re-review to the delta, but says nothing of a defect that predates
+the fix and that the seat meets on the way: it is a blocker like any other. Each
+review is a sample of the build's defects, and a loop that gates on every sample pays
+one fix round and one re-review per sample.
+
+**Four candidates** against `loop-solo`, proxy models, strengthened suites:
+
+| Arm | Change | Runs (ledger, pool, ratelimit) | Fix rounds, difference (95%) | False APPROVE | Final score, low end | Whole-loop $ | Loop decision |
+|---|---|---|---|---|---|---|---|
+| `loop-solo` | baseline | 8, 6, 5 | 1.5, 1.5, 1.0 (means) | 10 of 19 | | 1.52 | |
+| `loop-seat-family` | first review probes each defect's class | 7, 4, 4 | +0.14 (-0.20 to +0.49) | 7 of 15 | -0.003 | 1.55 | not shown |
+| `loop-impl-family` | implementer tests each property's class | 4, 4, 3 | -0.14 (-0.54 to +0.28) | 3 of 11 | -0.008 | 1.27 | not shown |
+| `loop-rereview-delta` | re-review gates on the delta; older defects are follow-ups | 5, 5, 5 | -0.40 (-0.68 to -0.12) | 7 of 15 | -0.009 | 1.29 | **adopt** |
+| `loop-cover-delta` | the same, and a first review told to cover every property's class | 5, 5, 5 | -0.33 (-0.58 to -0.07) | 10 of 15 | -0.019 | 1.31 | not shown |
+
+- `loop-rereview-delta` passes every criterion of the goal on the proxy: three tasks on
+  which the baseline loops, five runs per cell, fewer fix rounds with the interval
+  below zero, false APPROVEs not higher by count or by rate, the final score within the
+  margin (+0.003, -0.009 to +0.014), and a lower whole-loop cost (-14%, -25% to -1%).
+  Every loop of the arm that started ended after one fix round.
+- Telling the seat or the implementer to cover each property's class did not cut
+  rounds. `loop-impl-family` builds better (3 false APPROVEs in 11) and costs less, but
+  a Haiku first build is never clean, so the loop still runs at least once. Neither
+  arm reached five runs per cell; they were stopped as nulls.
+- `loop-cover-delta` adds nothing to the delta re-review and ends on more false
+  APPROVEs. The coverage paragraph does not buy a more complete first review.
+- The delta re-review reported 9 follow-ups in 15 runs. Five are defects the first
+  review missed (`nan` rates three times, a numeric amount, unquantized statement
+  amounts); four are tracked `.pyc` files. The bench does not fix follow-ups, so the final
+  scores above are the worst case: the slice as it merges before any polish.
+- No arm finds the 31-digit family on `toy-ledger`: 5 of 5 delta loops and 6 of 8
+  baseline loops end on APPROVE with those tests failing. A second full review does
+  not find it either, so it is not what the baseline's extra rounds buy.
+- Spend: $116 for 82 proxy loop runs, 6 of them void (a driver that started two
+  agents; three runs voided because a seat prompt was edited while they ran).
+
+**Proposed change to the live defs:** `rereview-delta.diff` in this directory. It adds
+one bullet to `oracle.md` (a re-review gates on its blocker rows and on what the fix
+diff broke; a defect that predates the fix goes to a non-gating `FOLLOW-UP:` list with
+its probe) and one sentence to step 7 of the `oracle-rounds` procedure (file each
+follow-up as a bead and close it in the polish round). This trades a gate for a
+tracked list: a defect the first review missed no longer blocks the slice. The
+measured quality is held without fixing the follow-ups; with them fixed in one
+batch it can only be higher, at the cost of that batch.
 
 
 ### Decision rule, fixed before the runs

@@ -492,6 +492,13 @@ def read_verdict(seat: Path) -> str:
         return "NONE"
 
 
+def followups(verdict: Path) -> int:
+    try:
+        return len(json.loads(verdict.read_text()).get("followups") or [])
+    except (OSError, json.JSONDecodeError, AttributeError, TypeError):
+        return 0
+
+
 def verdict_probes(verdict: Path) -> list[Path]:
     return sorted(p for p in (verdict / "findings").glob("*") if (p / "probe.sh").is_file())
 
@@ -613,7 +620,7 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
         """Fix rounds against a REJECT, each (with rereview) re-reviewed by a seat, until APPROVE or the cap.
         The seat replaces the oracle re-review of a real round."""
         fix_body = (HERE / "prompts" / "fix-round.md").read_text().replace("{BASE}", base).replace("{BRIEF}", fixture_brief)
-        reseat = (HERE / "prompts" / "rereview-seat.md").read_text().replace("{BASE}", base).replace("{START}", start).replace("{BRIEF}", fixture_brief)
+        reseat = (HERE / "prompts" / arm.get("loop", {}).get("rereview_prompt", "rereview-seat.md")).read_text().replace("{BASE}", base).replace("{START}", start).replace("{BRIEF}", fixture_brief)
         out, final, it = [], "NONE", 0
         for it in range(1, cap + 1):
             out.append(attempt(0, f"fix{it}", fix_body.replace("{VERDICT}", str(verdict)), drv))
@@ -646,6 +653,8 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
             if loop["first_verdict"] == "REJECT" and verdict_probes(first):
                 fixer = (HERE / "prompts" / arm["driver_prompt"]).read_text().replace("{AGENT}", arm["loop"].get("fixer", "implementer-max"))
                 fix_drives, loop["final_verdict"], loop["fix_rounds"] = fix_loop(first, built, arm["loop"].get("cap", 2), True, fixer)
+            # Findings a delta-scoped re-review reported without gating on them: defects left for a later slice.
+            loop["followups"] = sum(followups(v) for v in scratch.glob("review*/verdict.json"))
 
     result = {
         "task": task["name"], "arm": arm["name"], "models": models, "driver": arm["driver_model"], "rep": rep,

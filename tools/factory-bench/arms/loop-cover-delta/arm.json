@@ -1,0 +1,28 @@
+{
+  "summary": "loop-rereview-delta plus a first review told to cover every numbered property's input class, since it is the only full review.",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 30,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "loop-solo",
+  "agents": [
+    "implementer",
+    "implementer-max"
+  ],
+  "loop": {
+    "cap": 2,
+    "fixer": "implementer-max",
+    "rereview_prompt": "rereview-delta.md"
+  },
+  "def_edits": {
+    "oracle": [
+      {
+        "replace": "^(?=# Verdict contract \\(mandatory\\)\\n)",
+        "with": "@cover.md"
+      }
+    ]
+  }
+}

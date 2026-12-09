@@ -1,0 +1,20 @@
+{
+  "summary": "loop-solo with the re-review scoped to the delta: it gates on the earlier findings and on the fix diff's hunks only; a defect that was already in the build goes to a follow-up list and does not start another round.",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 30,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "loop-solo",
+  "agents": [
+    "implementer",
+    "implementer-max"
+  ],
+  "loop": {
+    "cap": 2,
+    "fixer": "implementer-max",
+    "rereview_prompt": "rereview-delta.md"
+  }
+}

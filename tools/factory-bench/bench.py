@@ -585,41 +585,63 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
         seat = (HERE / "prompts" / "review-seat.md").read_text().replace("{BASE}", base)
         brief = seat.replace("{BRIEF}", fixture_brief)
     else:
-        brief = (task["dir"] / "brief.md").read_text()
+        brief = fixture_brief = (task["dir"] / "brief.md").read_text()
     t0 = time.time()
 
     issues = (HERE / "prompts" / "issues.md").read_text()
 
-    def attempt(i: int, phase: str, body: str) -> dict:
+    def attempt(i: int, phase: str, body: str, drv: str = driver) -> dict:
         s = scratch / f"m{i}"
         s.mkdir(exist_ok=True)
-        return drive(arm, members[i], rundir, f"m{i}-{phase}", driver.replace("{BRIEF}", fill(body + issues, members[i], s)), extra_config)
+        return drive(arm, members[i], rundir, f"m{i}-{phase}", drv.replace("{BRIEF}", fill(body + issues, members[i], s)), extra_config)
 
     reviews: list[dict] = []
-    if fix:
-        # A fix round, then (with `rereview`) a seat on the result; a REJECT with probes feeds the
-        # next round, up to `loop_cap` rounds. The seat replaces the oracle re-review of a real round.
-        verdict = scratch / "verdict-0"
-        shutil.copytree(task["dir"] / "verdict", verdict)
+    seat_driver = (HERE / "prompts" / "solo.md").read_text().replace("{AGENT}", "oracle")
+
+    def seat(tag: str, prompt: str) -> Path:
+        """One review seat on members[0]; its verdict and probes land in scratch/<tag>."""
+        s = scratch / tag
+        s.mkdir()
+        reviews.append(drive(REVIEW_SEAT | {"driver_model": arm["driver_model"]}, members[0], rundir, tag, seat_driver.replace("{BRIEF}", fill(prompt, members[0], s)), extra_config))
+        return s
+
+    def fix_loop(verdict: Path, start: str, cap: int, rereview: bool, drv: str) -> tuple[list[dict], str, int]:
+        """Fix rounds against a REJECT, each (with rereview) re-reviewed by a seat, until APPROVE or the cap.
+        The seat replaces the oracle re-review of a real round."""
         fix_body = (HERE / "prompts" / "fix-round.md").read_text().replace("{BASE}", base).replace("{BRIEF}", fixture_brief)
-        reseat = (HERE / "prompts" / "rereview-seat.md").read_text().replace("{BASE}", base).replace("{START}", head).replace("{BRIEF}", fixture_brief)
-        seat_driver = (HERE / "prompts" / "solo.md").read_text().replace("{AGENT}", "oracle")
-        drives, final, iterations = [], "NONE", 0
-        for iterations in range(1, arm.get("loop_cap", 1) + 1):
-            drives.append(attempt(0, f"fix{iterations}", fix_body.replace("{VERDICT}", str(verdict))))
-            if not arm.get("rereview"):
+        reseat = (HERE / "prompts" / "rereview-seat.md").read_text().replace("{BASE}", base).replace("{START}", start).replace("{BRIEF}", fixture_brief)
+        out, final, it = [], "NONE", 0
+        for it in range(1, cap + 1):
+            out.append(attempt(0, f"fix{it}", fix_body.replace("{VERDICT}", str(verdict)), drv))
+            if not rereview:
                 break
-            s = scratch / f"review{iterations}"
-            s.mkdir()
-            body = fill(reseat.replace("{VERDICT}", str(verdict)), members[0], s)
-            reviews.append(drive(REVIEW_SEAT | {"driver_model": arm["driver_model"]}, members[0], rundir, f"review{iterations}", seat_driver.replace("{BRIEF}", body), extra_config))
+            s = seat(f"review{it}", reseat.replace("{VERDICT}", str(verdict)))
             final = read_verdict(s)
             if final != "REJECT" or not verdict_probes(s):
                 break
             verdict = s
+        return out, final, it
+
+    fix_drives: list[dict] = []
+    loop: dict = {}
+    if fix:
+        verdict = scratch / "verdict-0"
+        shutil.copytree(task["dir"] / "verdict", verdict)
+        drives, final, iterations = fix_loop(verdict, head, arm.get("loop_cap", 1), arm.get("rereview", False), driver)
     else:
         with concurrent.futures.ThreadPoolExecutor(n) as pool:
             drives = list(pool.map(lambda i: attempt(i, "build", brief), range(n)))
+        if "loop" in arm:
+            # The slice's whole review loop: a seat on the build, then fix rounds by the fixer until APPROVE
+            # or the cap. Hidden tests stay the ground truth, so a seat's verdict is scored, not trusted.
+            built = must(["git", "rev-parse", "HEAD"], members[0]).strip()
+            first = seat("review0", (HERE / "prompts" / "review-seat.md").read_text().replace("{BASE}", base).replace("{BRIEF}", fixture_brief))
+            first_hidden = score_hidden(task, members[0], scratch)
+            loop = {"first_verdict": read_verdict(first), "first_findings": len(verdict_probes(first)),
+                    "first_passed": first_hidden["passed"], "fix_rounds": 0, "final_verdict": read_verdict(first)}
+            if loop["first_verdict"] == "REJECT" and verdict_probes(first):
+                fixer = (HERE / "prompts" / arm["driver_prompt"]).read_text().replace("{AGENT}", arm["loop"].get("fixer", "implementer-max"))
+                fix_drives, loop["final_verdict"], loop["fix_rounds"] = fix_loop(first, built, arm["loop"].get("cap", 2), True, fixer)
 
     result = {
         "task": task["name"], "arm": arm["name"], "models": models, "driver": arm["driver_model"], "rep": rep,
@@ -650,9 +672,11 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
     result["wall_s"] = round(time.time() - t0, 1)
     result["chosen"] = chosen
     result["drives"] = drives
+    result["fix_drives"] = fix_drives
     result["reviews"] = reviews
     result["diff_lines"] = diff_lines(members[chosen], head if fix else base)
     spend = [usage(Path(d["sessions"])) for d in drives]
+    fix_spend = [usage(Path(d["sessions"])) for d in fix_drives]
     review_spend = [usage(Path(d["sessions"])) for d in reviews]
     if review:
         result["hidden"] = score_review(task, members[0], scratch / "m0", scratch)
@@ -667,23 +691,30 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
     elif fix:
         result["hidden"] = score_fix(task, members[0], scratch) | {"iterations": iterations, "final_verdict": final}
         result["hidden_all"] = [result["hidden"]["passed"]]
-        for d in reviews:  # kept in the run dir: the scratch is deleted below
-            src = scratch / d["tag"]
-            if (src / "verdict.json").is_file():
-                shutil.copytree(src, rundir / d["tag"], ignore=lambda _, names: [x for x in names if x not in ("verdict.json", "findings")] if _ == str(src) else [])
     elif task.get("scorer") == "seat":  # one seat per run: only the delivered member is probed
         result["hidden"] = score_seat(task, members[chosen], base, rundir, scratch, arm["driver_model"])
         result["hidden_all"] = [result["hidden"]["passed"]]
     else:
         result["hidden"] = score_hidden(task, members[chosen], scratch)
         result["hidden_all"] = [score_hidden(task, wt, scratch)["passed"] for wt in members]
-    result["cost"] = round(sum(s["total"] for s in spend + review_spend), 4)
+    if loop:
+        full = result["hidden"]["passed"] == result["hidden"]["total"]
+        # A false APPROVE ships a slice that fails hidden tests; a REJECT of a build that passes them all
+        # started a loop the hidden tests cannot justify (it may still be a real defect they do not cover).
+        loop["false_approve"] = loop["final_verdict"] == "APPROVE" and not full
+        loop["reject_of_clean"] = loop["first_verdict"] == "REJECT" and loop["first_passed"] == result["hidden"]["total"]
+        result["loop"] = loop
+    for d in reviews:  # kept in the run dir: the scratch is deleted below
+        src = scratch / d["tag"]
+        if (src / "verdict.json").is_file():
+            shutil.copytree(src, rundir / d["tag"], ignore=lambda _, names: [x for x in names if x not in ("verdict.json", "findings")] if _ == str(src) else [])
+    result["cost"] = round(sum(s["total"] for s in spend + fix_spend + review_spend), 4)
     want = arm.get("expect_workers")
     result["void"] = [
-        f"{d['tag']}: driver exit {d['rc']}" for d in drives + reviews if d["rc"]
+        f"{d['tag']}: driver exit {d['rc']}" for d in drives + fix_drives + reviews if d["rc"]
     ] + [
         f"{d['tag']}: driver spawned {len(d['workers'])} agents, arm expects {want}"
-        for d in drives if want and len(d["workers"]) != want
+        for d in drives + fix_drives if want and len(d["workers"]) != want
     ] + [
         f"{d['tag']}: review driver spawned {len(d['workers'])} agents, expects 1" for d in reviews if len(d["workers"]) != 1
     ]
@@ -693,7 +724,7 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
     ):
         # An oracle that edits what it reviews broke its read-only rule: not the seat under test.
         result["void"].append("review seat changed the reviewed worktree")
-    result["leaks"] = sorted({h for d in drives + reviews for h in leaks(Path(d["sessions"]), task.get("forbidden", []))})
+    result["leaks"] = sorted({h for d in drives + fix_drives + reviews for h in leaks(Path(d["sessions"]), task.get("forbidden", []))})
     layers: dict[str, float] = defaultdict(float)
     by_model: dict[str, float] = defaultdict(float)
     for s in spend:
@@ -701,13 +732,15 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
             layers[k] += v
     for s in review_spend:
         layers["review"] += s["total"]
-    for s in spend + review_spend:
+    for s in fix_spend:
+        layers["fix"] += s["total"]
+    for s in spend + fix_spend + review_spend:
         for k, v in s["by_model"].items():
             by_model[k] += v["cost"]
     result["cost_by_layer"] = {k: round(v, 4) for k, v in layers.items()}
     result["cost_by_model"] = {k: round(v, 4) for k, v in by_model.items()}
     # A worker cut off by its provider delivered nothing the arm can be blamed for.
-    result["void"] += sorted({e for d in drives + reviews for e in provider_errors(Path(d["sessions"]))})
+    result["void"] += sorted({e for d in drives + fix_drives + reviews for e in provider_errors(Path(d["sessions"]))})
     if arm.get("expect_advisor") and not layers.get("advisor"):
         # An advisor that never produced a review did not take part: the run measured `solo`.
         result["void"].append("advisor arm, but no advisor review ran")
@@ -850,6 +883,7 @@ def cmd_report(runs: Path, compare: list[str] | None, k: int, margin: float) -> 
         print(f"\nSaturated (one configuration passed fully in 5 or more of 5 or more runs; move to the regression set): {', '.join(saturated)}")
     review_report(rows, kinds)
     fix_report(rows, kinds)
+    loop_report(rows)
     if compare:
         a, b = compare
         tasks = sorted(t for t, label in rows if label == a and (t, b) in rows)
@@ -941,6 +975,31 @@ def fix_report(rows: dict, kinds: dict) -> None:
             f"| {f'{sum(r['cost'] for r in rs) / len(approved):.2f}' if approved else '-'} |"
         )
     print("\nA false APPROVE is a loop that ended on APPROVE with hidden tests still failing.")
+
+
+def loop_report(rows: dict) -> None:
+    """Build arms with a review loop: how often the first build is APPROVEd, and what the loop to APPROVE costs."""
+    lp = {key: rs for key, rs in rows.items() if all("loop" in r for r in rs)}
+    if not lp:
+        return
+    mean = statistics.mean
+    print("\n## Review loops\n")
+    print("| Task | Config | Runs | First-pass APPROVE | REJECT of hidden-clean build | Fix rounds | Final APPROVE | False APPROVE | Build $ | Review $ | Fix $ | Total $ | $ per correct APPROVE |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for (task, label), rs in sorted(lp.items()):
+        L = [r["loop"] for r in rs]
+        correct = sum(x["final_verdict"] == "APPROVE" and not x["false_approve"] for x in L)
+        review, fixc = (mean(r["cost_by_layer"].get(k, 0.0) for r in rs) for k in ("review", "fix"))
+        total = mean(r["cost"] for r in rs)
+        print(
+            f"| {task} | {label} | {len(rs)} | {sum(x['first_verdict'] == 'APPROVE' for x in L)}/{len(rs)} "
+            f"| {sum(x['reject_of_clean'] for x in L)} | {mean(x['fix_rounds'] for x in L):.1f} "
+            f"| {sum(x['final_verdict'] == 'APPROVE' for x in L)}/{len(rs)} | {sum(x['false_approve'] for x in L)} "
+            f"| {total - review - fixc:.2f} | {review:.2f} | {fixc:.2f} | {total:.2f} "
+            f"| {f'{sum(r['cost'] for r in rs) / correct:.2f}' if correct else '-'} |"
+        )
+    print("\nA correct APPROVE ends the loop with every hidden test passing. A REJECT of a hidden-clean build starts a"
+          "\nloop that no hidden test justifies; read its findings: some are real defects the tests do not cover.")
 
 
 TRIGGERS = HERE / "skills" / "triggers.json"
@@ -1083,8 +1142,11 @@ def main() -> None:
             sys.exit(f"arm {arm['name']} is for {arm.get('kind', 'build')} tasks; task {task['name']} is a {task.get('kind', 'build')} task")
         if arm.get("members", 1) != 1 and task.get("kind") in ("review", "fix"):
             sys.exit(f"arm {arm['name']} has several members; a {task['kind']} task scores one tree")
-        if "oracle" in arm.get("def_edits", {}) and arm.get("worker") != "oracle":
+        if "loop" in arm and (task.get("kind", "build") != "build" or task.get("scorer") == "seat" or arm.get("members", 1) != 1):
+            sys.exit(f"arm {arm['name']} runs a review loop: it needs a build fixture with hidden tests and one member")
+        if "oracle" in arm.get("def_edits", {}) and arm.get("worker") != "oracle" and "loop" not in arm:
             # Replay and re-review seats run in the same tree: an edited oracle there would move the scorer.
+            # In a loop arm the seats are part of the process under test, and hidden tests score it.
             sys.exit(f"arm {arm['name']} edits the oracle def, but its oracle seats score the run, not take part in it")
         if a.driver_model:
             arm["driver_model"] = a.driver_model

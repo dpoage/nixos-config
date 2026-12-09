@@ -1,0 +1,19 @@
+{
+  "summary": "A slice's whole review loop: the implementer builds, one oracle seat reviews, and implementer-max fix rounds answer each REJECT, re-reviewed, until APPROVE or two rounds. Hidden tests score the end state.",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 30,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "solo",
+  "agents": [
+    "implementer",
+    "implementer-max"
+  ],
+  "loop": {
+    "cap": 2,
+    "fixer": "implementer-max"
+  }
+}

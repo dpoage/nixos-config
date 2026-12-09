@@ -225,28 +225,65 @@ boundary. So no arm removes:
 - The status line of an implementer reply. The orchestrator routes on it; it is an
   interface, not a ritual.
 
+### Where the cost is: review loops
+
+Spend in the fx transcripts (515, $3,304), by role and phase. A seat's first review and
+its re-reviews are told apart by its brief (one that names a fix round, a prior verdict
+or a delta is a re-review); `implementer-max` runs the fix rounds.
+
+| Role and phase | Transcripts | Spend $ | Share |
+|---|---|---|---|
+| Oracle seat, first review | 159 | 970 | 29% |
+| `implementer-max` (fix rounds, escalations) | 52 | 571 | 17% |
+| Architect | 13 | 475 | 14% |
+| Oracle seat, re-review | 91 | 448 | 14% |
+| Main sessions and unclassified | 27 | 431 | 13% |
+| Implementer, first build | 74 | 324 | 10% |
+| Everything else | 99 | 84 | 3% |
+
+Building a slice the first time is a tenth of the spend. Reviewing it and fixing it
+is three fifths, about $27 per slice against $4.40 to build it. The re-reviews and fix
+rounds alone, the part that a build which passes its first review avoids, are 31%:
+three times the build. So a change that cuts
+implementer spend by a fifth saves about 2% of a round, while one avoided fix round
+saves its fix, its re-review, and the architect's ruling. The objective of these arms is
+therefore the first-pass APPROVE rate and the spend of the whole loop per correct
+APPROVE, not the spend of the build.
+
+Loop arms measure that. After the build, one oracle seat reviews it; a REJECT with
+probes goes to an `implementer-max` fix round and a re-review, up to two rounds. Hidden
+tests score the end state, so a seat's verdict is scored, not trusted: an APPROVE with
+failing hidden tests is a false APPROVE, and a REJECT of a build that passes every
+hidden test is a loop the tests do not justify (its findings are read by hand).
+
+| Arm | Question |
+|---|---|
+| `loop-solo` | Baseline: how often does the first build pass the seat, and what does the loop cost? |
+| `loop-no-selfcheck` | Does the implementer's self-check prevent loops? A cheaper build that loops more is a loss. |
+| `loop-advisor-end` | Does a strong in-session review before handoff prevent loops? |
+| `loop-seat-no-lean-reject` | Does the "lean REJECT" sentence start loops that hidden tests do not justify, and does removing it let defects through? |
+| `loop-seat-goal` | The same for the whole rewritten oracle def. |
+| `loop-solo` with `--model implementer=<stronger>` | Is a stronger implementer cheaper per correct APPROVE? The build is a tenth of the spend, so it can cost much more if it loops less. |
+
 ### Decision rule, fixed before the runs
 
-`report --compare <ablation> <baseline>` bootstraps the score difference and the
-relative cost change over the paired tasks. An ablation is adopted into the defs when
-the low end of its score interval is above -0.02 of the task total and the high end of
-its cost interval is below zero. Removing structure needs no score gain. On a review
-task the score is defects caught; the clean controls are scored as false REJECTs and
-must not rise.
-
-The saturated fixtures stay in use for these arms: at the ceiling they still measure
-cost.
+`report --compare <arm> <baseline>` bootstraps the score difference and the relative
+cost change over the paired tasks. For a loop arm the cost is the whole loop: build,
+seats and fix rounds. An arm is adopted into the defs when the low end of its score
+interval is above -0.02 of the task total, the high end of its cost interval is below
+zero, and its false APPROVEs do not rise. On a review task the score is defects
+caught; the clean controls are scored as false REJECTs and must not rise.
 
 ### Run plan
 
 Five runs per cell, paired, on one model per role:
 
-1. Build: `solo`, `solo-no-selfcheck`, `solo-no-rules`, `solo-goal` on `toy-ledger`,
-   `toy-ratelimit` and `toy-pool`; `solo-generic` with `--model task=M` against `solo`
-   with `--model implementer=M`.
+1. Loops: the five loop arms on `toy-ledger`, `toy-ratelimit` and `toy-pool`, and
+   `loop-solo` with a stronger implementer.
 2. Review: `review-solo`, `review-no-lean-reject`, `review-goal`, `review-no-rules` on
    `review-pool`, `review-ledger` and both clean controls.
 3. Fix: `fix-loop` and `fix-loop-no-selfcheck`, once `mkfix` has written fix tasks.
+4. Build-only ablations (done, below): they measure implementer spend only.
 
 ### Build results (2026-12-08)
 

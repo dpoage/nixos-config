@@ -115,7 +115,27 @@ test the anti-patterns in Anthropic's harness guidance
 | `fix-loop-no-selfcheck` | `fix-loop` | The self-check of `implementer-max`. The re-review seat is unchanged. |
 
 The fixtures are saturated on score, and an ablation still measures there: the question
-is whether the run costs less at the same score.
+is whether the run costs less at the same score. Build spend is a tenth of a round's
+spend, though, and review loops are most of the rest, so the arms that matter are the
+loop arms.
+
+Loop arms run a slice's whole review loop on a build fixture. The implementer builds;
+one `oracle` seat reviews the build; a REJECT with probes goes to an `implementer-max`
+fix round and a re-review, until APPROVE or the cap. Hidden tests score the end state,
+so the seat's verdict is scored too: an APPROVE with failing hidden tests is a false
+APPROVE. The cost is the whole loop, split into build, review and fix layers.
+
+| Arm | Baseline | What it changes |
+|---|---|---|
+| `loop-solo` | — | Nothing: the baseline loop. |
+| `loop-no-selfcheck` | `loop-solo` | The implementer's self-check, removed. |
+| `loop-advisor-end` | `loop-solo` | A strong advisor reviews once when the implementer tries to finish. |
+| `loop-seat-no-lean-reject` | `loop-solo` | The seat's "lean REJECT when uncertain" sentence, removed. |
+| `loop-seat-goal` | `loop-solo` | The seat's def, rewritten as goal, reasons and boundaries. |
+
+Route the seat and the fixer with `--model oracle=...` and `--model implementer-max=...`.
+To ask whether a stronger implementer is cheaper per correct APPROVE, run `loop-solo`
+with two `--model implementer=...` values.
 
 An arm is a directory under `arms/`:
 
@@ -131,6 +151,9 @@ An arm is a directory under `arms/`:
   - `advisor_tier: "implementer"` sets the advisor model to the implementer model of
     the run.
   - `rereview` and `loop_cap` (fix arms) add the re-review seat and cap the fix rounds.
+  - `loop` (build arms): `{"cap": N, "fixer": "<agent>"}` runs the review loop after the
+    build. `agents` must include the fixer. A loop arm may edit the `oracle` def: its
+    seats are part of the process under test, and hidden tests score it.
 - `config.yml` (optional): an omp config overlay for the run. To measure what a skill
   adds, run two arms that differ only in a `config.yml` with
   `skills: {ignoredSkills: [<skill>]}`.

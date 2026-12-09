@@ -244,6 +244,13 @@ def fill(text: str, wt: Path, scratch: Path) -> str:
     return text.replace("{WORKTREE}", str(wt)).replace("{SCRATCH}", str(scratch))
 
 
+def seat_prompt(name: str, task: dict) -> str:
+    """A review seat's brief, with the probe limits of the task: a fixture's probes are standard-library
+    scripts that run in a minute; a real slice names its own tools and time in `probe_tools` and `probe_seconds`."""
+    text = (HERE / "prompts" / name).read_text()
+    return text.replace("{PROBE_TOOLS}", task.get("probe_tools", "Use only the standard library.")).replace("{PROBE_SECONDS}", str(task.get("probe_seconds", 60)))
+
+
 def unittest_counts(out: str) -> tuple[int, int]:
     """(passed, total) from `python -m unittest` output; an import error fails its module."""
     ran = re.search(r"^Ran (\d+) tests?", out, re.M)
@@ -556,7 +563,7 @@ def cmd_mkfix(fixture: str, patch: Path, name: str, extra: Path | None, driver_m
     h = score_hidden(fx, wt, work / "s")
     if h["passed"] == h["total"]:
         sys.exit(f"{patch} passes every hidden test: a fix task needs a build that fails some")
-    body = (HERE / "prompts" / "review-seat.md").read_text().replace("{BASE}", base).replace("{BRIEF}", (fx["dir"] / "brief.md").read_text())
+    body = seat_prompt("review-seat.md", fx).replace("{BASE}", base).replace("{BRIEF}", (fx["dir"] / "brief.md").read_text())
     driver = (HERE / "prompts" / "solo.md").read_text().replace("{AGENT}", "oracle")
     d = drive(REVIEW_SEAT | {"driver_model": driver_model}, wt, work, "mkfix", driver.replace("{BRIEF}", fill(body, wt, seat)), extra)
     cost = usage(Path(d["sessions"]))["total"]
@@ -597,7 +604,7 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
     head = must(["git", "rev-parse", "HEAD"], members[0]).strip()
     if review or fix:
         fixture_brief = (task["fixture_task"]["dir"] / "brief.md").read_text()
-        seat = (HERE / "prompts" / "review-seat.md").read_text().replace("{BASE}", base)
+        seat = seat_prompt("review-seat.md", task["fixture_task"]).replace("{BASE}", base)
         brief = seat.replace("{BRIEF}", fixture_brief)
     else:
         brief = fixture_brief = (task["dir"] / "brief.md").read_text()
@@ -624,7 +631,7 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
         """Fix rounds against a REJECT, each (with rereview) re-reviewed by a seat, until APPROVE or the cap.
         The seat replaces the oracle re-review of a real round."""
         fix_body = (HERE / "prompts" / "fix-round.md").read_text().replace("{BASE}", base).replace("{BRIEF}", fixture_brief)
-        reseat = (HERE / "prompts" / arm.get("loop", {}).get("rereview_prompt", "rereview-seat.md")).read_text().replace("{BASE}", base).replace("{START}", start).replace("{BRIEF}", fixture_brief)
+        reseat = seat_prompt(arm.get("loop", {}).get("rereview_prompt", "rereview-seat.md"), task.get("fixture_task", task)).replace("{BASE}", base).replace("{START}", start).replace("{BRIEF}", fixture_brief)
         out, final, it = [], "NONE", 0
         for it in range(1, cap + 1):
             out.append(attempt(0, f"fix{it}", fix_body.replace("{VERDICT}", str(verdict)), drv))
@@ -652,10 +659,11 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
             built = must(["git", "rev-parse", "HEAD"], members[0]).strip()
             # Kept so that `rescore` can score the first build again when the hidden tests change.
             (rundir / "first.patch").write_text(must(["git", "diff", f"{base}..{built}"], members[0]))
-            first = seat("review0", (HERE / "prompts" / "review-seat.md").read_text().replace("{BASE}", base).replace("{BRIEF}", fixture_brief))
-            first_hidden = score_hidden(task, members[0], scratch)
+            first = seat("review0", seat_prompt("review-seat.md", task).replace("{BASE}", base).replace("{BRIEF}", fixture_brief))
+            # A seat-scored task has no hidden tests to score the first build with: only the end state is replayed.
+            first_passed = None if task.get("scorer") == "seat" else score_hidden(task, members[0], scratch)["passed"]
             loop = {"first_verdict": read_verdict(first), "first_findings": len(verdict_probes(first)),
-                    "first_passed": first_hidden["passed"], "fix_rounds": 0, "final_verdict": read_verdict(first)}
+                    "first_passed": first_passed, "fix_rounds": 0, "final_verdict": read_verdict(first)}
             if loop["first_verdict"] == "REJECT" and verdict_probes(first):
                 fixer = (HERE / "prompts" / arm["driver_prompt"]).read_text().replace("{AGENT}", arm["loop"].get("fixer", "implementer-max"))
                 fix_drives, loop["final_verdict"], loop["fix_rounds"] = fix_loop(first, built, arm["loop"].get("cap", 2), True, fixer)
@@ -721,7 +729,7 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
         # A false APPROVE ships a slice that fails hidden tests; a REJECT of a build that passes them all
         # started a loop the hidden tests cannot justify (it may still be a real defect they do not cover).
         loop["false_approve"] = loop["final_verdict"] == "APPROVE" and not full
-        loop["reject_of_clean"] = loop["first_verdict"] == "REJECT" and loop["first_passed"] == result["hidden"]["total"]
+        loop["reject_of_clean"] = None if loop["first_passed"] is None else loop["first_verdict"] == "REJECT" and loop["first_passed"] == result["hidden"]["total"]
         result["loop"] = loop
     for d in reviews:  # kept in the run dir: the scratch is deleted below
         src = scratch / d["tag"]
@@ -1121,6 +1129,7 @@ def loop_compare(rows: dict, tasks: list[str], a: str, b: str, score_lo: float, 
     rounds = lambda r: float(r["loop"]["fix_rounds"])
     first = lambda r: float(r["loop"]["first_verdict"] == "APPROVE")
     fa = lambda c: sum(r["loop"]["false_approve"] for t in tasks for r in rows[(t, c)])
+    runs = lambda c: sum(len(rows[(t, c)]) for t in tasks)
     rd, rlo, rhi = bootstrap(col(a, rounds), col(b, rounds))
     fd, flo, fhi = bootstrap(col(a, first), col(b, first))
     ca, cb = (mean(mean(r["cost"] for r in rows[(t, c)]) for t in tasks) for c in (a, b))
@@ -1135,7 +1144,8 @@ def loop_compare(rows: dict, tasks: list[str], a: str, b: str, score_lo: float, 
         (f"tasks where the baseline loops (first-pass APPROVE <= 40%, fix rounds >= 1.0): {len(hard)} of {len(tasks)}, need 3", len(hard) >= 3 and len(hard) == len(tasks)),
         (f"runs per cell: at least {n}, need 5", n >= 5),
         (f"fewer loops: fix rounds high {rhi:+.2f} < 0, or first-pass low {flo:+.2f} > 0 with rounds {rd:+.2f} <= 0", rhi < 0 or (flo > 0 and rd <= 0)),
-        (f"false APPROVEs: {fa(a)} against {fa(b)}", fa(a) <= fa(b)),
+        # The count is the criterion; the rate guards it when the two configurations have unequal runs.
+        (f"false APPROVEs: {fa(a)} of {runs(a)} runs against {fa(b)} of {runs(b)}", fa(a) <= fa(b) and fa(a) * runs(b) <= fa(b) * runs(a)),
         (f"score low {score_lo:+.3f} >= -{margin:.2f}", score_lo >= -margin),
         (f"whole-loop cost, mean of task means: {ca:.2f} against {cb:.2f}", ca <= cb),
     ]
@@ -1296,8 +1306,11 @@ def main() -> None:
             sys.exit(f"arm {arm['name']} is for {arm.get('kind', 'build')} tasks; task {task['name']} is a {task.get('kind', 'build')} task")
         if arm.get("members", 1) != 1 and task.get("kind") in ("review", "fix"):
             sys.exit(f"arm {arm['name']} has several members; a {task['kind']} task scores one tree")
-        if "loop" in arm and (task.get("kind", "build") != "build" or task.get("scorer") == "seat" or arm.get("members", 1) != 1):
-            sys.exit(f"arm {arm['name']} runs a review loop: it needs a build fixture with hidden tests and one member")
+        if "loop" in arm and (task.get("kind", "build") != "build" or arm.get("members", 1) != 1):
+            sys.exit(f"arm {arm['name']} runs a review loop: it needs a build task and one member")
+        if "loop" in arm and task.get("scorer") == "seat" and "oracle" in arm.get("def_edits", {}):
+            # A real slice is scored by a replay seat in the same tree: an edited oracle def would move the scorer.
+            sys.exit(f"arm {arm['name']} edits the oracle def, and an oracle seat scores task {task['name']}")
         if "oracle" in arm.get("def_edits", {}) and arm.get("worker") != "oracle" and "loop" not in arm:
             # Replay and re-review seats run in the same tree: an edited oracle there would move the scorer.
             # In a loop arm the seats are part of the process under test, and hidden tests score it.

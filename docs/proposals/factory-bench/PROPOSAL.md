@@ -316,6 +316,47 @@ started a fix round. The worker also reported two task defects through
 Gazelle checks, was gone after a reboot (the task now restores it in `setup`), and the
 brief's test count of 719 did not match its own measurement.
 
+### Loop benchmark, strengthened (2026-12-08)
+
+The goal of this pass: find a process change that cuts fix rounds at held quality,
+with every role's model the same in candidate and baseline. `report --compare` now
+prints a `Loop decision` that reads the criteria off the runs: at least three tasks on
+which the baseline loops (first-pass APPROVE in at most 40% of runs, mean fix rounds at
+least 1.0), five runs per cell, fewer rounds (interval excludes zero), false APPROVEs
+not higher, score not lower by more than 0.02, whole-loop cost not higher.
+
+**The real roles do not loop on fixtures.** Sonnet implementer with an Opus seat on
+`toy-sched` (a new fixture, 405 hidden tests): two runs, both first-pass APPROVE, both
+405 of 405. Sonnet `solo` on `toy-variants` (new, brownfield, 297 hidden tests): 297 of
+297 three times. Under the strengthened suites below, Sonnet builds of `toy-pool` and
+`toy-ratelimit` are still clean in every run, and of `toy-ledger` in 15 of 20. A fixture
+small enough to run in ten minutes is too easy for Sonnet to need a fix round, so the
+loop is measured on a proxy: Haiku implementer, Sonnet seat, fixer and driver. The
+proxy keeps the real loop's shape, a seat one tier above the implementer, and its
+first builds fail the way the fx first builds did: a few brief-determined edge
+properties out of many.
+
+**Seats found what the hidden tests missed.** In the first proxy runs a second fix
+round almost never followed a failed fix. It followed a new finding: a defect that was
+in the first build, that the first review did not report, and that the old hidden tests
+did not cover (an amount with a trailing newline, sums past 28 digits, whitespace
+around an environment value, `inf` and `nan` rates). `bench.py harvest` probes every
+seat finding of a task's loop runs on the reference solution:
+
+| Task | Findings whose property holds on the reference | Fails on the reference |
+|---|---|---|
+| `toy-ledger` | 64 | 16 |
+| `toy-pool` | 27 | 1 |
+| `toy-ratelimit` | 7 | 4 |
+
+The failures on the reference were real reference defects (exact sums past 28 digits,
+whitespace environment values) and were fixed. The brief-determined properties became
+hidden tests: `toy-ledger` 57 to 82, `toy-ratelimit` 32 to 43, `toy-pool` 116 to 123.
+`bench.py rescore --write` scored every stored build again. Final builds that the old
+suites passed fully now fail one to six tests, so a loop that ended on APPROVE with such
+a build is counted as the false APPROVE it was.
+
+
 ### Decision rule, fixed before the runs
 
 `report --compare <arm> <baseline>` bootstraps the score difference and the relative

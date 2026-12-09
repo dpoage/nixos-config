@@ -31,8 +31,8 @@ that no earlier finding names, goes in `followups` and never changes the verdict
   reviewed tree, and with its own directory copied to `.probe/` inside that copy.
   So refer to the code by relative path, to your helpers as `.probe/<file>`, and
   never to `{WORKTREE}` or `{SCRATCH}`. A shebang line picks its interpreter, and a
-  probe without one runs under bash. Use only the standard library. The probe exits 0
-  when the property holds and nonzero when it is violated, within 60 seconds, and
+  probe without one runs under bash. {PROBE_TOOLS} The probe exits 0
+  when the property holds and nonzero when it is violated, within {PROBE_SECONDS} seconds, and
   gives the same answer on every run. Before you report a finding, run its probe
   that way and see it fail.
 - Write `{SCRATCH}/verdict.json`:

@@ -271,6 +271,12 @@ for host state that the brief names outside the tree. The fx-r4 tasks use it to 
 workers touch one of them lists the hits under `leaks` in its result. Review and fix
 tasks forbid `tools/factory-bench`, which holds their defects and witnesses.
 
+A loop arm runs on a real slice too. The replay seat scores the end state only, so the
+first build has no score and `REJECT of hidden-clean build` is unknown. Such an arm may
+not edit the `oracle` def: the replay seat runs in the same tree. `probe_tools` and
+`probe_seconds` in `task.json` replace the fixture limits on a review seat's probes
+(standard library only, 60 seconds) with the repository's tools and a longer limit.
+
 ## Skill triggers
 
 `trigger` tests whether a skill's description gets the skill loaded for the asks it

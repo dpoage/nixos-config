@@ -452,6 +452,49 @@ representable), so the arms differ from the first step. Three pairs:
   fixes were APPROVEd while the replay seat still breaks B1 through that zero literal.
   The Opus re-review does not over-sample the build; it under-probes the fix.
 
+Whole loops on `fx-r4-s0` (Sonnet builds the slice, an Opus seat reviews it, then the
+loop), three valid runs per arm:
+
+| Arm | First review | Fix rounds | B1 at the end (replay seat) | False APPROVE | $ per run |
+|---|---|---|---|---|---|
+| `loop-solo` | REJECT, REJECT, APPROVE | 1, 1, 0 | violated, violated, violated | 3 of 3 | 3.69 |
+| `loop-rereview-delta` | REJECT, REJECT, REJECT | 1, 1, 1 | holds, violated, violated | 2 of 3 | 3.82 |
+
+- No valid loop of either arm ran a second round. The arms differ by 0.33 rounds only
+  because one baseline first review APPROVEd a build that violates B1, which the arms
+  cannot cause: they are the same process up to that verdict.
+- Five more runs are not counted, by the harness's own rules: three in which the
+  implementer looked for `/tmp/fx-r4` (a path the task forbids, and one that no longer
+  exists), one whose build driver was killed, and one whose review driver started two
+  agents. The last is the only real-role baseline loop with a second round, and its
+  re-review REJECTed a defect in the fix diff, which the delta gate keeps too.
+- Spend on the real roles: $73 for 21 runs, replay seats included.
+
+`report --compare` prints `Loop decision: not shown` for both designs: fix rounds
++0.33 (0.00 to +1.00) in each, false APPROVEs 2 of 3 against 2 of 3 seeded and 2 of 3
+against 3 of 3 in whole loops.
+
+**Conclusion.** The delta re-review is a win where re-reviews keep finding older
+defects: a Sonnet seat on Haiku builds, where it removed every second round at held
+quality and 14% less spend. It is not confirmed on the real roles. On the one real
+slice that makes a Sonnet build fail, an Opus full re-review started no second round
+in six valid baseline loops, so the change had nothing to remove, and three runs per
+arm cannot rule a small effect in or out. `rereview-delta.diff` therefore stays a
+proposal and is not recommended for adoption on this evidence. Two things would
+change that:
+
+- A real-role task whose baseline re-reviews do start second rounds. The fx history
+  says a third of them did, on the heavy R2 slices (S2, S7, S8); `fx-r4-s0` is too
+  small to show it. A seeded task cut from one of those slices, at the build and the
+  verdict before a re-review that REJECTed an older defect, would measure the change
+  at about $1.50 a run.
+- The defect these runs did measure on the real roles is the opposite one: a
+  re-review that APPROVEs a fix which leaves the finding's property broken by another
+  route (mostly the zero literal), in 8 of 11 valid loops that had a fix round. A re-review
+  that must re-run every row of the original blocker on the fixed build, as the delta
+  brief asks, caught it once and the full review never. That is a quality change, not
+  a loop-count change, and needs its own arm.
+
 
 ### Decision rule, fixed before the runs
 

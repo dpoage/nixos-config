@@ -815,6 +815,70 @@ def cmd_selftest(names: list[str]) -> None:
     sys.exit(0 if ok else 1)
 
 
+def reference_tree(task: dict, dest: Path) -> None:
+    make_tree(task, dest)
+    shutil.copytree(task["dir"] / "reference", dest, dirs_exist_ok=True)
+
+
+def cmd_harvest(runs: Path, name: str) -> None:
+    """Every seat finding of the task's loop runs, probed on the reference solution. A probe that holds there
+    names a property the reviewed build broke and the reference keeps: a candidate hidden test when the
+    hidden suite does not cover it. A probe that fails there disputes the reference: a false finding, an
+    ambiguous brief, or a reference bug. Read those by hand."""
+    task = load_task(name)
+    work = Path(tempfile.mkdtemp())
+    reference_tree(task, work / "ref")
+    count: Counter = Counter()
+    print("| Run | Review | Finding | On reference | Hidden at end | Claim |")
+    print("|---|---|---|---|---|---|")
+    for f in sorted(runs.glob("*/result.json")):
+        r = json.loads(f.read_text())
+        if r.get("task") != name or r.get("void") or "loop" not in r:
+            continue
+        for rv in sorted(f.parent.glob("review*/verdict.json")):
+            try:
+                claims = {str(x.get("id")): str(x.get("claim", "")) for x in json.loads(rv.read_text()).get("findings", [])}
+            except (json.JSONDecodeError, AttributeError):
+                continue
+            for p in verdict_probes(rv.parent):
+                res = run_probe(work / "ref", p, work, f.parent / "wt0")
+                status = {True: "holds", False: "FAILS", None: "timeout"}[res]
+                count[status] += 1
+                print(f"| {f.parent.name[:15]} {r['arm']} | {rv.parent.name} | {p.name} | {status} | {r['hidden']['passed']}/{r['hidden']['total']} | {claims.get(p.name, '')[:160].replace('|', '/')} |")
+    shutil.rmtree(work, ignore_errors=True)
+    print(f"\n{dict(count)}: `holds` = the reference keeps the property; `FAILS` = the finding disputes the reference.")
+
+
+def cmd_rescore(runs: Path, name: str, write: bool) -> None:
+    """Score the stored builds of a build task again, after its hidden tests changed. With --write the new
+    score replaces `hidden` in result.json (the old one moves to `hidden_before`) and loop flags follow."""
+    task = load_task(name)
+    for f in sorted(runs.glob("*/result.json")):
+        r = json.loads(f.read_text())
+        patch = f.parent / f"wt{r.get('chosen', 0)}.patch"
+        if r.get("task") != name or r.get("void") or not patch.is_file():
+            continue
+        work = Path(tempfile.mkdtemp())
+        make_tree(task, work / "wt")
+        if patch.read_text().strip():
+            must(["git", "apply", "--whitespace=nowarn", str(patch)], work / "wt")
+            must(["git", "add", "-A"], work / "wt")
+            must(["git", "commit", "-qm", "build"], work / "wt")
+        new = score_hidden(task, work / "wt", work / "s")
+        shutil.rmtree(work, ignore_errors=True)
+        print(f"{f.parent.name}: {r['hidden']['passed']}/{r['hidden']['total']} -> {new['passed']}/{new['total']} {new['failed'][:8]}")
+        if write:
+            r.setdefault("hidden_before", r["hidden"])
+            r["hidden"] = {k: v for k, v in r["hidden"].items() if k not in new} | new
+            r["hidden_all"] = [new["passed"]]
+            if "loop" in r:
+                r["loop"]["false_approve"] = r["loop"]["final_verdict"] == "APPROVE" and new["passed"] < new["total"]
+                r["loop"]["reject_of_clean"] = False  # the first build's score under the new tests is not stored
+            r["versions"]["task"] = versions(task, {"dir": HERE / "arms" / r["arm"]})["task"]
+            f.write_text(json.dumps(r, indent=1))
+
+
+
 def config_label(r: dict) -> str:
     """An arm plus the agent models it ran with: the unit that report rows and comparisons name."""
     models = r.get("models")
@@ -1164,6 +1228,13 @@ def main() -> None:
     tr.add_argument("--model", required=True, help="the main-session model whose skill choice is tested")
     tr.add_argument("--reps", type=int, default=1)
     tr.add_argument("--jobs", type=int, default=6)
+    for cmd, text in (("harvest", "probe every seat finding of a task's loop runs on the reference solution"),
+                      ("rescore", "score stored builds again after a task's hidden tests changed")):
+        hp = sub.add_parser(cmd, help=text)
+        hp.add_argument("task")
+        hp.add_argument("--runs", type=Path, default=RUNS)
+        if cmd == "rescore":
+            hp.add_argument("--write", action="store_true", help="replace `hidden` in each result.json")
     a = ap.parse_args()
     if a.cmd == "selftest":
         cmd_selftest(a.tasks)
@@ -1173,6 +1244,10 @@ def main() -> None:
         cmd_mkfix(a.fixture, a.patch.resolve(), a.name, model_config(dict(m.split("=", 1) for m in a.model)), a.driver_model)
     elif a.cmd == "trigger":
         cmd_trigger(a.skills, a.model, a.reps, a.jobs)
+    elif a.cmd == "harvest":
+        cmd_harvest(a.runs, a.task)
+    elif a.cmd == "rescore":
+        cmd_rescore(a.runs, a.task, a.write)
     else:
         models = dict(m.split("=", 1) for m in a.model)
         task, arm = load_task(a.task), load_arm(a.arm)

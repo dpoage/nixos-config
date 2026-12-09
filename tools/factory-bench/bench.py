@@ -459,16 +459,20 @@ def tree_digest(*paths: Path) -> str:
     return h.hexdigest()[:12]
 
 
+def task_digest(task: dict) -> str:
+    task_dirs = [task["dir"]] + ([task["fixture_task"]["dir"]] if "fixture_task" in task else []) + ([task["src"]] if "src" in task else [])
+    return tree_digest(*dict.fromkeys(task_dirs))
+
+
 def versions(task: dict, arm: dict) -> dict:
     """What a result depends on besides its arm and task names, so two results can be told apart."""
-    task_dirs = [task["dir"]] + ([task["fixture_task"]["dir"]] if "fixture_task" in task else []) + ([task["src"]] if "src" in task else [])
     return {
         "omp": sh(["omp", "--version"])[1].strip(),
         "agents": tree_digest(Path.home() / ".omp/agent/agents"),
         "skills": tree_digest(Path.home() / ".agents/skills"),
         "harness": tree_digest(HERE / "bench.py", HERE / "prompts"),
         "arm": tree_digest(arm["dir"]),
-        "task": tree_digest(*dict.fromkeys(task_dirs)),
+        "task": task_digest(task),
     }
 
 
@@ -646,6 +650,8 @@ def run_once(task: dict, arm: dict, rep: int, extra_config: Path | None, models:
             # The slice's whole review loop: a seat on the build, then fix rounds by the fixer until APPROVE
             # or the cap. Hidden tests stay the ground truth, so a seat's verdict is scored, not trusted.
             built = must(["git", "rev-parse", "HEAD"], members[0]).strip()
+            # Kept so that `rescore` can score the first build again when the hidden tests change.
+            (rundir / "first.patch").write_text(must(["git", "diff", f"{base}..{built}"], members[0]))
             first = seat("review0", (HERE / "prompts" / "review-seat.md").read_text().replace("{BASE}", base).replace("{BRIEF}", fixture_brief))
             first_hidden = score_hidden(task, members[0], scratch)
             loop = {"first_verdict": read_verdict(first), "first_findings": len(verdict_probes(first)),
@@ -858,33 +864,56 @@ def cmd_harvest(runs: Path, name: str) -> None:
     print(f"\n{dict(count)}: `holds` = the reference keeps the property; `FAILS` = the finding disputes the reference.")
 
 
-def cmd_rescore(runs: Path, name: str, write: bool) -> None:
-    """Score the stored builds of a build task again, after its hidden tests changed. With --write the new
-    score replaces `hidden` in result.json (the old one moves to `hidden_before`) and loop flags follow."""
-    task = load_task(name)
-    for f in sorted(runs.glob("*/result.json")):
-        r = json.loads(f.read_text())
-        patch = f.parent / f"wt{r.get('chosen', 0)}.patch"
-        if r.get("task") != name or r.get("void") or not patch.is_file():
-            continue
-        work = Path(tempfile.mkdtemp())
+def score_patch(task: dict, patch: Path) -> dict | None:
+    """The hidden score of a stored build (a diff against the task's base); None when the diff does not apply."""
+    work = Path(tempfile.mkdtemp())
+    try:
         make_tree(task, work / "wt")
-        if patch.read_text().strip():
-            must(["git", "apply", "--whitespace=nowarn", str(patch)], work / "wt")
+        if patch.read_text(errors="replace").strip():
+            # Compiled caches some builds committed are binary hunks a text diff cannot carry, and no test reads them.
+            rc, _ = sh(["git", "apply", "--whitespace=nowarn", "--exclude=*.pyc", str(patch)], work / "wt")
+            if rc:
+                return None
             must(["git", "add", "-A"], work / "wt")
             must(["git", "commit", "-qm", "build"], work / "wt")
-        new = score_hidden(task, work / "wt", work / "s")
+        return score_hidden(task, work / "wt", work / "s")
+    finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def cmd_rescore(runs: Path, name: str, write: bool) -> None:
+    """Score the stored builds of a build task again, after its hidden tests changed. With --write the new
+    scores replace `hidden` and `hidden_all` in result.json (the old ones move to `hidden_before`) and the
+    loop flags follow. A run whose stored diff does not apply is left untouched and fails the command."""
+    task = load_task(name)
+    bad = 0
+    for f in sorted(runs.glob("*/result.json")):
+        r = json.loads(f.read_text())
+        patches = sorted(f.parent.glob("wt*.patch"), key=lambda p: int(p.stem[2:]))
+        if r.get("task") != name or r.get("void") or not patches or task.get("scorer") == "seat" or task.get("kind") in ("review", "fix"):
+            continue
+        scores = [score_patch(task, p) for p in patches]
+        first = score_patch(task, f.parent / "first.patch") if (f.parent / "first.patch").is_file() else None
+        if any(s is None for s in scores):
+            bad += 1
+            print(f"{f.parent.name}: a stored diff does not apply; not rescored", file=sys.stderr)
+            continue
+        new = scores[r.get("chosen", 0)]
         print(f"{f.parent.name}: {r['hidden']['passed']}/{r['hidden']['total']} -> {new['passed']}/{new['total']} {new['failed'][:8]}")
         if write:
             r.setdefault("hidden_before", r["hidden"])
             r["hidden"] = {k: v for k, v in r["hidden"].items() if k not in new} | new
-            r["hidden_all"] = [new["passed"]]
+            r["hidden_all"] = [s["passed"] for s in scores]
             if "loop" in r:
                 r["loop"]["false_approve"] = r["loop"]["final_verdict"] == "APPROVE" and new["passed"] < new["total"]
-                r["loop"]["reject_of_clean"] = False  # the first build's score under the new tests is not stored
-            r["versions"]["task"] = versions(task, {"dir": HERE / "arms" / r["arm"]})["task"]
+                if first:
+                    r["loop"]["first_passed"] = first["passed"]
+                    r["loop"]["reject_of_clean"] = r["loop"]["first_verdict"] == "REJECT" and first["passed"] == first["total"]
+                else:  # the first build was not stored: its score under the new tests is unknown
+                    r["loop"]["first_passed"] = r["loop"]["reject_of_clean"] = None
+            r.setdefault("versions", {})["task"] = task_digest(task)
             f.write_text(json.dumps(r, indent=1))
+    sys.exit(1 if bad else 0)
 
 
 
@@ -1070,9 +1099,12 @@ def loop_report(rows: dict) -> None:
         correct = sum(x["final_verdict"] == "APPROVE" and not x["false_approve"] for x in L)
         review, fixc = (mean(r["cost_by_layer"].get(k, 0.0) for r in rs) for k in ("review", "fix"))
         total = mean(r["cost"] for r in rs)
+        # After `rescore`, a run that did not store its first build has no first-build score under the new tests.
+        n_unknown = sum(x["reject_of_clean"] is None for x in L)
+        unknown = f" ({n_unknown} unknown)" if n_unknown else ""
         print(
             f"| {task} | {label} | {len(rs)} | {sum(x['first_verdict'] == 'APPROVE' for x in L)}/{len(rs)} "
-            f"| {sum(x['reject_of_clean'] for x in L)} | {mean(x['fix_rounds'] for x in L):.1f} "
+            f"| {sum(x['reject_of_clean'] is True for x in L)}{unknown} | {mean(x['fix_rounds'] for x in L):.1f} "
             f"| {sum(x['final_verdict'] == 'APPROVE' for x in L)}/{len(rs)} | {sum(x['false_approve'] for x in L)} "
             f"| {total - review - fixc:.2f} | {review:.2f} | {fixc:.2f} | {total:.2f} "
             f"| {f'{sum(r['cost'] for r in rs) / correct:.2f}' if correct else '-'} |"

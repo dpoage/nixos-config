@@ -917,6 +917,8 @@ def cmd_report(runs: Path, compare: list[str] | None, k: int, margin: float) -> 
         verdict = "adopt" if not_worse and cheaper else "keep baseline" if not not_worse else "no cost gain shown"
         print(f"\nDecision (margin {margin:.2f}): score low {lo:+.3f} {'>=' if not_worse else '<'} -{margin:.2f}; "
               f"cost high {chi:+.0%} {'<' if cheaper else '>='} 0 -> {verdict} {a}")
+        if all("loop" in r for t in tasks for c in (a, b) for r in rows[(t, c)]):
+            loop_compare(rows, tasks, a, b, lo, margin)
 
 
 def review_report(rows: dict, kinds: dict) -> None:
@@ -1004,6 +1006,38 @@ def loop_report(rows: dict) -> None:
         )
     print("\nA correct APPROVE ends the loop with every hidden test passing. A REJECT of a hidden-clean build starts a"
           "\nloop that no hidden test justifies; read its findings: some are real defects the tests do not cover.")
+
+
+def loop_compare(rows: dict, tasks: list[str], a: str, b: str, score_lo: float, margin: float) -> None:
+    """The loop decision, fixed before the runs: fewer fix rounds (or more first-pass APPROVEs with no more
+    rounds), no more false APPROVEs, score within the margin, and a whole loop that costs no more."""
+    mean = statistics.mean
+    col = lambda c, f: [[f(r) for r in rows[(t, c)]] for t in tasks]
+    rounds = lambda r: float(r["loop"]["fix_rounds"])
+    first = lambda r: float(r["loop"]["first_verdict"] == "APPROVE")
+    fa = lambda c: sum(r["loop"]["false_approve"] for t in tasks for r in rows[(t, c)])
+    rd, rlo, rhi = bootstrap(col(a, rounds), col(b, rounds))
+    fd, flo, fhi = bootstrap(col(a, first), col(b, first))
+    ca, cb = (mean(mean(r["cost"] for r in rows[(t, c)]) for t in tasks) for c in (a, b))
+    n = min(len(rows[(t, c)]) for t in tasks for c in (a, b))
+    hard = [t for t in tasks if mean(first(r) for r in rows[(t, b)]) <= 0.4 and mean(rounds(r) for r in rows[(t, b)]) >= 1.0]
+    print(f"\n## Loop decision: {a} against {b}, {len(tasks)} tasks\n")
+    print("| Measure | Difference | Low | High |")
+    print("|---|---|---|---|")
+    print(f"| Fix rounds, mean | {rd:+.2f} | {rlo:+.2f} | {rhi:+.2f} |")
+    print(f"| First-pass APPROVE rate | {fd:+.2f} | {flo:+.2f} | {fhi:+.2f} |")
+    checks = [
+        (f"tasks where the baseline loops (first-pass APPROVE <= 40%, fix rounds >= 1.0): {len(hard)} of {len(tasks)}, need 3", len(hard) >= 3 and len(hard) == len(tasks)),
+        (f"runs per cell: at least {n}, need 5", n >= 5),
+        (f"fewer loops: fix rounds high {rhi:+.2f} < 0, or first-pass low {flo:+.2f} > 0 with rounds {rd:+.2f} <= 0", rhi < 0 or (flo > 0 and rd <= 0)),
+        (f"false APPROVEs: {fa(a)} against {fa(b)}", fa(a) <= fa(b)),
+        (f"score low {score_lo:+.3f} >= -{margin:.2f}", score_lo >= -margin),
+        (f"whole-loop cost, mean of task means: {ca:.2f} against {cb:.2f}", ca <= cb),
+    ]
+    print()
+    for text, ok in checks:
+        print(f"- {'PASS' if ok else 'FAIL'}: {text}")
+    print(f"\nLoop decision: {'adopt' if all(ok for _, ok in checks) else 'not shown'} {a}")
 
 
 TRIGGERS = HERE / "skills" / "triggers.json"

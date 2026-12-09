@@ -1,0 +1,5 @@
+{
+  "summary": "Add three variants (throttled, quarantined, migrated) with bounded value types to a job-event pipeline whose consumers dispatch on the variant in five different styles; every consumer must handle the new kinds, the schema version rule and the docs and help text must list them, and the six existing kinds must behave exactly as before.",
+  "test_dir": "tests",
+  "hidden_total": 297
+}

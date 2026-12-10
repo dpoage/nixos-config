@@ -112,7 +112,7 @@ test the anti-patterns in Anthropic's harness guidance
 | `review-no-lean-reject` | `review-solo` | The oracle's "lean REJECT when uncertain" sentence. Watch false REJECTs on the clean controls. |
 | `review-goal` | `review-solo` | The oracle def body, rewritten as goal, reasons and boundaries. |
 | `review-no-rules` | `review-solo` | The TTSR rule `oracle-probe-evidence`. |
-| `fix-loop-no-selfcheck` | `fix-loop` | The self-check of `implementer-max`. The re-review seat is unchanged. |
+| `fix-loop-stepwise` | `fix-loop` | Nothing: it restores the step-list `implementer-max` def (self-check receipts, fixed reply headings) that the goal-form def replaced on 2026-12-10. The live def is the baseline. The re-review seat is unchanged. |
 
 The fixtures are saturated on score, and an ablation still measures there: the question
 is whether the run costs less at the same score. Build spend is a tenth of a round's
@@ -133,7 +133,6 @@ APPROVE. The cost is the whole loop, split into build, review and fix layers.
 | `loop-seat-no-lean-reject` | `loop-solo` | The seat's "lean REJECT when uncertain" sentence, removed. |
 | `loop-seat-goal` | `loop-solo` | The seat's def, rewritten as goal, reasons and boundaries. |
 | `loop-seat-family` | `loop-solo` | The seat probes each defect's whole class of inputs in the same review. |
-| `loop-fix-family` | `loop-solo` | The fixer closes each finding's class of inputs, not the one input. |
 | `loop-impl-family` | `loop-solo` | The implementer tests each property's class of inputs before it reports. |
 | `loop-rereview-delta` | `loop-solo` | The re-review gates on the earlier findings and the fix diff's hunks only. A defect that was already in the build goes to a `followups` list and starts no round. |
 | `loop-cover-delta` | `loop-solo` | `loop-rereview-delta`, plus a first review told to cover every numbered property's class of inputs, since it is the only full review. |

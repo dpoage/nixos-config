@@ -7,7 +7,8 @@ whether a new incident repeats an old one (R9).
 Sources: the fleet-cutover round retro (`docs/retro-2026-09-21-fleet-cutover-round.md`,
 lessons cited as L<n>), the apollo `d52-r2` round ledger
 (`apollo-wt/shm-pool-core/.cache/d52-ledger-r2.md`), and the sar_build P1 epic retro
-(`docs/retro-2026-10-11-sar-p1-epic.md`, cited as sar).
+(`docs/retro-2026-10-11-sar-p1-epic.md`, cited as sar), and the factory-bench record of
+the fx rounds (`docs/proposals/factory-bench/PROPOSAL.md`, cited as fx).
 
 Each entry states what happened, its cost, and the rule it shows. An entry marked
 **candidate** records a failure seen once; a second occurrence can promote it to a rule.
@@ -230,3 +231,16 @@ Each entry states what happened, its cost, and the rule it shows. An entry marke
   spawned on a candidate hash in parallel with its gate, implementer-max on every fix
   round, and a build-once sharded gate runner (6h17m → 1h41m, identical test lists,
   fail-closed probe) cut each slice's wall time without changing any gate.
+- **A gate leg that attributed nothing** (fx-r3, fx-r4). The consumer leg ran on slice
+  and fix hashes: 27 runs, 14.8 hours, three quarters of the gate's test time. Every
+  run was red, and the fx-r3 report attributes none of its reds to the round. Each red
+  also cost re-runs on base and tip. The leg now runs once per merge (step 8).
+
+## R10: a finding ends as a check
+
+- **Fixes approved with the property still broken** (fx, replays of slice fx-r4-s0).
+  The blocker: an exit code of -1 and a signal of 0 are representable. In 8 of 11
+  loops that had a fix round, the seat APPROVEd a fix that closed the cited input
+  while the property still failed by another route, mostly the zero-value literal. A
+  type that cannot hold the state closes every route; a re-review that re-ran each
+  row of the blocker caught it once, and a full re-review never.

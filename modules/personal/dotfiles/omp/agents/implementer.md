@@ -91,6 +91,8 @@ claim with its receipt, nothing more.
    - For every threshold, limit, or default the diff adds, run (b) again under its
      off-by-one mutants (minus one, plus one, `>` for `>=`) and its constant-true
      mutant, not only the named mutant.
+   - In (a) and (c), "the full suite" is the slice leg when your brief names one: the
+     test targets of the packages you own. Dependent targets run at the merge.
    - A criterion with no witness test gets a block that says so. Deletion and
      type-shape criteria take `grep -c` and a green build. A docs criterion takes its
      Prose rows; say so in its block.

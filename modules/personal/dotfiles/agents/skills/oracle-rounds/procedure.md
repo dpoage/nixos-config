@@ -1,7 +1,7 @@
 # Oracle-Gated Rounds: Procedure
 
 The steps of a round, with the tables and templates each step uses. `SKILL.md` holds the
-rules; a step here never overrides a rule. Rule numbers (R1–R9) refer to `SKILL.md`.
+rules; a step here never overrides a rule. Rule numbers (R1–R10) refer to `SKILL.md`.
 
 ## Contents
 
@@ -76,36 +76,44 @@ rules; a step here never overrides a rule. Rule numbers (R1–R9) refer to `SKIL
      criterion, or whose Scope `--stat` names a file the brief does not own. This costs
      no agent turn.
    - **Scripted gate** (Standard and Heavy). Before the seats, run one script on the
-     slice hash: build, lint, the suite as CI runs it, the criterion legs and named
-     mutants, and the file-ownership diff. A red gate becomes the fix list and no seats
-     spawn. Re-run it on every fix hash. It replaces an agent pre-screen: a cheap agent
-     adds a turn of latency per hash to run the same commands. When slices merge faster
-     than a gate gets a slot, one merge-priority gate on the combined hash may replace
-     the per-slice gates; the record names which slice hashes it covers. Run a gate in
-     a detached worktree no one else commits to: a tree that moves mid-gate voids it.
+     slice hash: build, lint and static analysis, the slice leg of the suite as CI runs
+     it, the criterion legs and named mutants, and the file-ownership diff. The slice
+     leg is the test targets of the packages the slice owns; where the suite cannot be
+     split by package, it is the whole suite. A red gate becomes the fix list and no
+     seats spawn. Re-run it on every fix hash. It replaces an agent pre-screen: a cheap
+     agent adds a turn of latency per hash to run the same commands. When slices merge
+     faster than a gate gets a slot, one merge-priority gate on the combined hash may
+     replace the per-slice gates; the record names which slice hashes it covers. Run a
+     gate in a detached worktree no one else commits to: a tree that moves mid-gate
+     voids it. The consumer leg (every test target that depends on the slice's
+     packages) never runs on a slice hash or a fix hash; it runs at the merge (step 8).
    - **Chase.** A seat or fixer with no verdict after 60 minutes gets a status check.
      If it cannot name its remaining probes, narrow or split its assignment.
 7. **Drive fix loops.** On a REJECT, write ONE consolidated fix list in brief-checklist
    form. The list carries every seat's blockers with their probe evidence. For each
-   blocker, it says whether the blocker exposes a brief gap (your defect). Rule every
+   blocker, it says whether the blocker exposes a brief gap (your defect), states the
+   property the blocker breaks, and names the check that closes the blocker's class,
+   by R10's order. The fix list is the criterion that names that check; the check
+   serves the criterion the blocker fell under and adds no property. Rule every
    `SCOPE:` item first. Nits batch with the approval and never enter a fix round.
-   Prose-only blockers never start a fix round: they go to the polish list with their
-   probes, step 10's doc-truth seat re-runs them, and a slice whose only blockers are
-   prose merges. Send fix lists to `agent: "implementer-max"` in the slice's worktree.
-   A fix that changes only prose gets the gate's build step and the rejecting seat's
-   blocker rows, nothing more.
+   `PROSE:` items never start a fix round and need no ruling: append them, with their
+   probes, to the polish list, where step 10's doc-truth seat gates them. Send fix
+   lists to `agent: "implementer-max"` in the slice's worktree. A fix that changes only
+   prose gets the gate's build step and the rejecting seat's blocker rows, nothing more.
    - **Audit the fix before any oracle sees it.** Bounce the fix without review if
      `git diff -U0 <prev>..<new>` deletes or modifies existing lines outside the blast
-     radius, if `--stat` lacks a file the reply claims, or if the diff adds a runner,
-     harness, gate, or CI wiring that no criterion names.
-   - **Re-review** follows the `oracle` def: the rejecting seat re-probes the delta.
+     radius, if `--stat` lacks a file the reply claims, if the diff adds a runner,
+     harness, gate, or CI wiring that neither a criterion nor the fix list names, or if
+     the reply lacks a heading the `implementer-max` def lists.
+   - **Re-review** follows the `oracle` def: the rejecting seat re-probes the delta, and
+     a blocker row closes only when its property holds by the routes the seat did not
+     cite as well as the one it did.
    - **An APPROVE carries past the paired seat's fix** only if that fix diff misses the
      approving seat's matrix files. Otherwise the approving seat re-probes the delta.
    - **Contract escalation.** If an implementer reports a seam contract as wrong, the
      defect is yours. Revise the record, re-issue it to the owner and every consumer,
      and note it on the owning bead. Never let one side adapt around the contract.
-   - **Loop cap.** A seat's second consecutive REJECT forces triage. A REJECT whose
-     blockers all went to the polish list does not count toward the cap. A blocker that
+   - **Loop cap.** A seat's second consecutive REJECT forces triage. A blocker that
      the fix introduced counts as no progress; a blocker is fix-introduced if its lines
      intersect the fix's `git diff` hunks. Record the class and the ruling on the bead:
      - *Thrash*: blockers hit requirements the brief never pinned, the fix closed
@@ -127,7 +135,16 @@ rules; a step here never overrides a rule. Rule numbers (R1–R9) refer to `SKIL
      the slice, file the evidence on the bead, and escalate to the user. "One more round"
      without a recorded triage is a violation.
 8. **Merge and integrate.** When every tier seat APPROVEs AND every red leg of the
-   slice's gate runs has a recorded disposition (fixed, infra, or ruled), merge. A seat
+   slice's gate runs has a recorded disposition (fixed, infra, or ruled), merge. Make
+   the merge commit in a detached worktree and run the consumer leg on it before the
+   feature branch advances; one run may cover a batch of merges, and the record names
+   them. Attribute a red by failure identity, not by target colour: re-run the red
+   targets on the feature branch tip in the same hold, never the whole leg, and
+   compare the failing cases. A case that fails on the merge commit and not on the tip
+   belongs to the merge. In a batch, re-run those targets per member merge to find the
+   owner; the other members advance. A red that belongs to a merge goes back to its
+   slice as a fix list, and every seat whose matrix files the fix diff touches
+   re-probes the delta before the merge is retried. A seat
    APPROVE does not cover gate reds: read the full red list (junit or a full re-run, not a
    log tail) and the verdict line itself. Cross-branch
    integration is yours. Keep it minimal and record its diff scope and LOC, because no
@@ -146,7 +163,8 @@ rules; a step here never overrides a rule. Rule numbers (R1–R9) refer to `SKIL
     every prose item the seats carried. Scope both with
     `git diff --name-only main...<feature>`. Polish changes comments and prose only. A
     code defect found here is a fix round through its slice's rejecting seat. Then one
-    doc-truth seat (Docs tier) re-runs every carried prose probe on the polished tip; a
+    doc-truth seat (Docs tier) re-runs every carried prose probe on the polished tip and
+    runs its own probes on the prose of `git diff main...<tip>`; a
     failure gates step 11. Re-run the gate; the PR-ready tip is the post-polish commit.
 11. **Stop at PR-ready.** The gate is green on the polished tip, slice worktrees and
     branches are removed, and the feature branch is pushed. Send the report (template
@@ -270,6 +288,12 @@ Every implementer brief and fix list contains these items.
 - The module-map entry and the seam contracts the slice owns or consumes.
 - Criteria as properties with their mutants (R4). Prefer the closing form: one
   end-anchored equality kills a class of defects that N presence assertions cannot.
+- What the slice leaves behind (R10), each item as a criterion with its mutant or its
+  `grep -c`: a check the gate now runs, a deletion, a narrower interface, or a removed
+  source of nondeterminism (a wall-clock wait, an unseeded random, an order that
+  depends on a map or a directory listing). Code that the slice makes unreachable is
+  deleted in the slice. If the answer is "nothing", the slice map says so.
+- The slice leg: the test targets that the legs and the scripted gate run.
 - A definition, with a boundary-case example, for every domain term a property uses.
   Probe it before dispatch: if two readers could place the boundary case differently,
   the term is undefined.
@@ -359,8 +383,9 @@ blocker, and the slice restarts at step 6 under the new tier. Misfiling a slice 
 lower tier is silent, so the arbiter or the user audits tiers with the plan.
 
 **Doc-truth seat (Docs tier).** Run `skill://acceptance-replay` step 6 on the sentences
-the diff adds or changes, plus `skill://bug-hunt` family 7. Blockers follow the `oracle`
-def's prose rule. No design review, no mutant legs, no second seat.
+the diff adds or changes, plus `skill://bug-hunt` family 7. Every `PROSE:` item of the
+`oracle` def's prose rule is a blocker for this seat. No design review, no mutant
+legs, no second seat.
 
 Seats are tasked to fail for different reasons (R6):
 
@@ -371,8 +396,9 @@ Seats are tasked to fail for different reasons (R6):
 | Benchmark or harness | Discrimination: a bad stub faithful to the audit fails every claimed-fixed mode; xfail counts in the denominator | Engineering: isolation, reproducibility, provenance, self-tests, doc commands run verbatim |
 | CI or workflow | Greenness: per-job green or red, predicted and proven locally; pinned-action compatibility | Coverage honesty: tested vs excluded, disabled linters, deliberate breaks fail |
 
-Seat briefs add only the bead IDs, the criteria with their mutants, the motivating
-incident, the unit shape, and the seat's scratch path.
+Seat briefs add only the seat's name (A, B, composition, doc-truth), the slice's tier,
+the bead IDs, the criteria with their mutants, the motivating incident, the unit shape,
+and the seat's scratch path.
 
 **Composition brief (step 9).** Subject: `git diff main...<feature>` plus your glue,
 judged against the module map. Inputs: the module map, the file-ownership map, the seam
@@ -418,7 +444,9 @@ Pre-merge gates are proxies. What escapes them is the only measure of which gate
 2. When a defect is later filed against code a round shipped, label the new bead
    `escaped-from:<round-id>`.
 3. In that bead's body, name the gate that should have caught the defect (brief,
-   premortem, seat A, seat B, composition, polish), or write "none could have".
+   premortem, scripted gate, seat A, seat B, composition, polish), or write "none could
+   have". Name the check that now holds the defect's class (R10), or the bead that
+   will add it.
 4. When a later gate in the round (composition, polish, doc-truth) catches a defect an
    earlier seat approved, file it as in items 2 and 3 before step 11. The report lists
    the bead IDs.
@@ -433,8 +461,11 @@ R9 uses this ledger, plus the step 11 wall-time line, as its evidence.
 - Slice tiers.
 - Every verdict line verbatim, with its seat's model.
 - Scripted-gate tally: red runs and what each caught that a seat would otherwise have
-  spent a turn on.
-- Fix-round counts and triage rulings.
+  spent a turn on. Consumer-leg tally: runs, red runs, and reds that belonged to a
+  merge.
+- Fix-round counts and triage rulings. For each upheld blocker: the check that closed
+  its class and its place in R10's order.
+- What each slice left behind (R10).
 - `history://` links to the raw oracle transcripts.
 - Glue scope and LOC; merged-state verification.
 - Polish evidence: pre-polish hash, compactor gate per file, docs revised, commands

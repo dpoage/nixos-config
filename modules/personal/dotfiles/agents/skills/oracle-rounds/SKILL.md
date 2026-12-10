@@ -22,10 +22,10 @@ The casebook gives examples; it adds no rules.
 ## Rules
 
 1. **Roles never blur.** You write no feature code. Oracles never fix what they review.
-   Implementers never judge their own work. They run the legs and the self-check their
-   def names and attach the raw output. They give no bug-hunt or design-review probe
+   Implementers never judge their own work. They produce the receipts their def names
+   and attach the raw output. They give no bug-hunt or design-review probe
    and no verdict on what they observe outside their brief's criteria: an observation
-   goes under its self-check heading with no fix.
+   goes under the heading their def gives it, with no fix.
    Why: each role's output is the next role's evidence. A self-check is a claim with
    its receipt, which a seat re-derives and may still reject. A self-review is a
    verdict, and a role that passes verdict on itself produces no evidence.
@@ -101,6 +101,21 @@ The casebook gives examples; it adds no rules.
    occurrence of the same failure. A one-off incident goes to the casebook. Drop a gate
    that has caught nothing upheld in three rounds. At round end, every ruling, brief
    addition, and project-note rule the round wrote becomes a skill or def edit or a
-   casebook entry (procedure step 11).
+   casebook entry (procedure step 12).
    Why: a rule added for every incident makes the process too large to follow, and a
    rule left in project notes is lost when the project ends.
+
+10. **A finding ends as a check a machine runs.** Seats find defects; they do not keep
+    them out. The fix for an upheld blocker closes the blocker's class with the
+    strongest check the repo's gate already runs, in this order: a type or interface
+    that cannot express the bad state; a static-analysis or lint rule; a deterministic
+    test or property test with its mutant; a model or proof, for a state machine or a
+    protocol. A sentence in a brief or a skill comes last, and only when no check can
+    hold the class. A check that needs tooling the gate lacks is a bead (R2). Every
+    slice also says what it leaves behind that makes the next agent's work more
+    reliable: a check, a deletion, a narrower interface, a removed source of
+    nondeterminism. "Nothing" is an answer the plan records, not a default.
+    Why: a review is a sample, and a second review draws a second sample. A check in
+    the gate runs on every later hash, whoever wrote the change and whichever model
+    reviews it. A defect class that only a reviewer holds is paid for again each round,
+    and it ships in the round the reviewer misses it.

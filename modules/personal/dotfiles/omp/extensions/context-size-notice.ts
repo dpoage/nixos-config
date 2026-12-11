@@ -8,20 +8,24 @@ const REPEAT_TOKENS = 64_000;
 
 export default function contextSizeNotice(pi: ExtensionAPI) {
 	// omp runs the factory once per session, so each agent counts its own window.
-	let nextNotice = NOTICE_TOKENS;
+	// Level 0 is below the first note, level 1 is below the target, and each REPEAT_TOKENS
+	// past the target adds a level. A rollover lowers the level, so the next window is told again.
+	let told = 0;
 
 	pi.on("turn_end", (event, ctx) => {
 		const tokens = ctx.getContextUsage()?.tokens;
 		if (tokens === undefined) return;
-		if (tokens < NOTICE_TOKENS) {
-			nextNotice = NOTICE_TOKENS;
+		const level =
+			tokens < NOTICE_TOKENS ? 0 : tokens < TARGET_TOKENS ? 1 : 2 + Math.floor((tokens - TARGET_TOKENS) / REPEAT_TOKENS);
+		if (level <= told) {
+			told = level;
 			return;
 		}
 		// A note after a final reply would start a new turn. Hold it for the next tool turn,
 		// where the run continues and the note joins the next request.
-		if (tokens < nextNotice || event.toolResults.length === 0) return;
+		if (event.toolResults.length === 0) return;
 		if (!pi.getActiveTools().includes("new_context")) return;
-		nextNotice = tokens < TARGET_TOKENS ? TARGET_TOKENS : tokens + REPEAT_TOKENS;
+		told = level;
 
 		const size = `about ${Math.round(tokens / 1000)}k tokens`;
 		const content =

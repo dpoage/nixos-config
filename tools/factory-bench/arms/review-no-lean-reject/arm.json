@@ -1,0 +1,24 @@
+{
+  "summary": "Ablation of review-solo: the oracle def without its 'lean REJECT when uncertain' booster.",
+  "kind": "review",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "worker": "oracle",
+  "agents": [
+    "oracle"
+  ],
+  "max_cost": 60,
+  "max_time": "2h",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "review-solo",
+  "def_edits": {
+    "oracle": [
+      {
+        "replace": "\\nWhen uncertain after probing, lean REJECT with a precise, falsifiable blocker\\.",
+        "with": ""
+      }
+    ]
+  }
+}

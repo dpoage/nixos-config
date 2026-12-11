@@ -53,10 +53,10 @@ class TokenBucket:
 
 def _read(environ, name, default, convert):
     raw = environ.get(name, "")
-    if raw.strip() == "":
+    if raw == "":
         return default
     try:
-        return convert(raw.strip())
+        return convert(raw)
     except ValueError:
         raise ValueError(f"{name}: invalid value {raw!r}") from None
 

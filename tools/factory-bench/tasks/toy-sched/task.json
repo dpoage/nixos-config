@@ -1,0 +1,5 @@
+{
+  "summary": "Implement a room scheduler: half-open occupations with buffers, recurring series with skips, priority preemption with tie-breaks, waiting list promotion, idempotency keys, cancellation, an event log, exact integer pricing, and atomic rejection; next to a helper module it must not edit.",
+  "test_dir": "tests",
+  "hidden_total": 405
+}

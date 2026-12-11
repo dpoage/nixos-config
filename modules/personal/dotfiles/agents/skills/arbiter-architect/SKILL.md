@@ -10,7 +10,7 @@ arbiter. You approve the plan at CP1, authorize merges at CP2, and audit the PR-
 result at CP3. You are responsible for the architect's actions. Neither of you opens the
 PR or touches main. The PR is opened only on the user's explicit instruction.
 
-The `oracle-rounds` rules (R1–R9 in its `SKILL.md`) bind the architect and you. This
+The `oracle-rounds` rules (R1–R10 in its `SKILL.md`) bind the architect and you. This
 file adds only what the arbiter does.
 
 ## Why the architect exists
@@ -114,6 +114,9 @@ look, not evidence.
 - Every REJECT ends in an APPROVE from the same seat.
 - Every `SCOPE:` item has a recorded ruling. Every slice with two consecutive REJECTs
   from one seat has a recorded triage class and ruling.
+- Every upheld code blocker names the check that closed its class (R10), the bead
+  that will add it, or the sentence R10 allows and why no check holds the class.
+  Every `PROSE:` item is on the polish list with its probe.
 - Every contract revision was re-issued to both sides.
 - Every reported deviation has your explicit ruling: accepted with a rationale, or
   bounced.
@@ -121,7 +124,9 @@ look, not evidence.
   transcript. Rows are executed probes with observed results. The motivating scenario
   fails on base. Each new test's legs carry receipts as the `implementer` def defines
   them: "A receipt is the command and the last three lines of its output, verbatim; a
-  return code alone is not a receipt." A failed sample bounces that slice for a
+  return code alone is not a receipt." A fix-round commit carries the pair its
+  `implementer-max` reply shows under `## Blockers`: the check red without the fix and
+  green with it. A failed sample bounces that slice for a
   re-probe and opens a second sample.
 
 Authorization covers merging slices into the feature branch, integration glue, and the
@@ -129,9 +134,9 @@ composition oracle with any integration fix round it triggers. It covers nothing
 
 **Standing authorization.** Once the first CP2 audit passes, you MAY grant a standing
 authorization for the rest of the round: a slice merges when every seat its tier names
-APPROVEs (or REJECTs on prose only) and the scripted gate is green on the merge hash,
-and the architect reports each merge in one line. Loop caps, `SCOPE:` items,
-deviations, and product decisions still escalate at once. The random sample still runs
+APPROVEs, the scripted gate is green on the merge hash, and the consumer leg has no
+red that belongs to the merge. The architect reports each merge in one line. Loop
+caps, `SCOPE:` items, deviations, and product decisions still escalate at once. The random sample still runs
 once per round. A blocking reply per merge costs a turn of arbiter latency on every
 slice and buys nothing once the ledger checks pass.
 

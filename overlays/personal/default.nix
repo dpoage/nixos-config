@@ -45,6 +45,8 @@ in
   # Bend 2; NVIDIA hosts override cudaSupport (modules/personal/default.nix).
   bend = final.callPackage ./bend.nix { };
 
+  prose-budget = final.callPackage ./prose-budget.nix { };
+
   # hyprsplit: nixpkgs 26.05 ships the v0.54.2 tag, which fails against its
   # Hyprland 0.55.4 (g_pConfigManager removed). Upstream main builds against
   # 0.55; no tagged release yet. Drop once nixpkgs' hyprsplit builds again.

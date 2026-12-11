@@ -1,0 +1,27 @@
+diff -r a/modules/personal/dotfiles/agents/skills/oracle-rounds/procedure.md b/modules/personal/dotfiles/agents/skills/oracle-rounds/procedure.md
+--- a/modules/personal/dotfiles/agents/skills/oracle-rounds/procedure.md
++++ b/modules/personal/dotfiles/agents/skills/oracle-rounds/procedure.md
+@@ -99,6 +99,10 @@
+      radius, if `--stat` lacks a file the reply claims, or if the diff adds a runner,
+      harness, gate, or CI wiring that no criterion names.
+    - **Re-review** follows the `oracle` def: the rejecting seat re-probes the delta.
++     It gates on its blocker rows and on what the fix diff broke. File each `FOLLOW-UP:`
++     item (a defect that predates the fix and that the first review missed) as a bead
++     with its probe, and close it in the polish round before the PR; it starts no fix
++     round on this slice.
+    - **An APPROVE carries past the paired seat's fix** only if that fix diff misses the
+      approving seat's matrix files. Otherwise the approving seat re-probes the delta.
+    - **Contract escalation.** If an implementer reports a seam contract as wrong, the
+diff -r a/modules/personal/dotfiles/omp/agents/oracle.md b/modules/personal/dotfiles/omp/agents/oracle.md
+--- a/modules/personal/dotfiles/omp/agents/oracle.md
++++ b/modules/personal/dotfiles/omp/agents/oracle.md
+@@ -104,3 +104,9 @@
+   of resolution or its self-check rows: re-derive them. A self-check row shortens
+   nothing in your matrix. The same delta applies when you re-check an APPROVE after the
+   paired seat's fix round.
++- A re-review gates on the delta only: a blocker row that still fails, or a property
++  that a fix-diff hunk breaks (its probe passes at `<prev>` and fails at `<new>`). A
++  defect that was already in the build at `<prev>` and that no blocker row names goes
++  in a fourth list, `FOLLOW-UP:`, with its probe, and never gates: the slice had its
++  full review, and a second sample of the same build starts a fix round for each
++  defect the first sample missed. The orchestrator files every `FOLLOW-UP:` item.

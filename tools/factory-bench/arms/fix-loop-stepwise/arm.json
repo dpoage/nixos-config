@@ -1,0 +1,18 @@
+{
+  "summary": "fix-loop with the step-list implementer-max def that the goal-form def replaced on 2026-12-10 (self-check receipts, fixed reply headings). The re-review seat is unchanged.",
+  "kind": "fix",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "worker": "implementer-max",
+  "agents": [
+    "implementer-max"
+  ],
+  "max_cost": 20,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "rereview": true,
+  "loop_cap": 2,
+  "baseline": "fix-loop"
+}

@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 stub=(--override-input pattern-cli path:./ci/pattern-cli-stub)
+nix run "${stub[@]}" .#prose-budget
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 

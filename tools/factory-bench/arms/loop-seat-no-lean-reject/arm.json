@@ -1,0 +1,28 @@
+{
+  "summary": "loop-solo with the seat's 'lean REJECT when uncertain' sentence removed: fewer loops without false APPROVEs?",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "worker": "implementer",
+  "agents": [
+    "implementer",
+    "implementer-max"
+  ],
+  "max_cost": 30,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "loop-solo",
+  "def_edits": {
+    "oracle": [
+      {
+        "replace": "\\nWhen uncertain after probing, lean REJECT with a precise, falsifiable blocker\\.",
+        "with": ""
+      }
+    ]
+  },
+  "loop": {
+    "cap": 2,
+    "fixer": "implementer-max"
+  }
+}

@@ -210,5 +210,6 @@ in
     watchman # metro file watcher (.watchmanconfig)
 
     bend # Bend 2 language (overlays/personal)
+    prose-budget # byte cap on agent-facing prose (overlays/personal)
   ];
 }

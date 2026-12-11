@@ -1,0 +1,43 @@
+{
+  "summary": "loop-solo with the implementer's self-check removed: does the self-check prevent review loops?",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 30,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "loop-solo",
+  "def_edits": {
+    "implementer": [
+      {
+        "replace": "runs the self-check its definition names, commits, and reports the hash with the self-check receipts",
+        "with": "commits, and reports the hash with what it checked"
+      },
+      {
+        "replace": "^- Every criterion ships with its legs and every reply carries the self-check below\\.\\n  The legs are reply evidence: never commit a mutation harness, runner, or gate unless\\n  your brief's criteria name one\\.\\n",
+        "with": "- Never commit a mutation harness, runner, or gate unless your brief's criteria name one.\n"
+      },
+      {
+        "replace": "^- While you work, verify with the scoped commands your brief lists\\. The full suite runs\\n  for self-check legs \\(a\\) and \\(c\\)\\.\\n",
+        "with": "- While you work, verify with the scoped commands your brief lists.\n"
+      },
+      {
+        "replace": "reply with the new hash and a full self-check\\. Re-run every leg\\n  the slice's earlier replies carried, not only the blockers' rows: a fix",
+        "with": "reply with the new hash. A fix"
+      },
+      {
+        "replace": "^# Before you reply: the self-check\\n.+\\Z",
+        "with": "@before-you-reply.md"
+      }
+    ]
+  },
+  "agents": [
+    "implementer",
+    "implementer-max"
+  ],
+  "loop": {
+    "cap": 2,
+    "fixer": "implementer-max"
+  }
+}

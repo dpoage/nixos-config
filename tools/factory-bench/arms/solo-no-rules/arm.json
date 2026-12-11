@@ -1,0 +1,11 @@
+{
+  "summary": "Ablation of solo: the TTSR verification rules that target implementers (unverified-done, implementer-self-verdict) are off.",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 15,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "baseline": "solo"
+}

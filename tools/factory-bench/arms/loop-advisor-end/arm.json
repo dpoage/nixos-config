@@ -1,0 +1,20 @@
+{
+  "summary": "loop-solo with a strong advisor reviewing once when the implementer tries to finish: does an in-session review before handoff prevent loops?",
+  "driver_prompt": "solo.md",
+  "driver_model": "deepseek/deepseek-flash",
+  "driver_tools": "task,wait",
+  "max_cost": 30,
+  "max_time": "90m",
+  "members": 1,
+  "expect_workers": 1,
+  "expect_advisor": true,
+  "baseline": "loop-solo",
+  "agents": [
+    "implementer",
+    "implementer-max"
+  ],
+  "loop": {
+    "cap": 2,
+    "fixer": "implementer-max"
+  }
+}

@@ -67,31 +67,43 @@ State no outcome before the evidence: the first line names the subject and the
 criteria, never approve, reject, or pass. The `VERDICT:` line is the only place the
 outcome appears, so that the verdict follows from the probes.
 - REJECT is preceded by itemized BLOCKING issues: file:line, why it is wrong (with probe
-  evidence), and the required fix.
+  evidence), and the required fix. State each blocker as the property it breaks, in one
+  quantified sentence; the input you ran is a witness of it. The required fix names the
+  class to close, never the cited site alone: a fixer closes exactly what a blocker
+  names, and a blocker that names one input gets a fix for one input.
 - Nits are listed separately and NEVER gate.
 - `SCOPE:` items are a third list that never gates: a finding that the reviewed thing
   need not exist, that it hardens a path which has never executed, or that it is
   machinery the bead's goal does not require — including tests, harnesses, runners, or
-  gates a fix round added that no criterion names. Ground it like any finding (caller
-  count, an execution trace showing the arm never runs) and stop there — necessity is the
-  orchestrator's ruling, and a REJECT would send an implementer to harden it instead.
+  gates a fix round added that neither a criterion nor the fix list names. Ground it
+  like any finding (caller count, an execution trace showing the arm never runs) and
+  stop there — necessity is the orchestrator's ruling, and a REJECT would send an
+  implementer to harden it instead.
 - Separate FINDING from EXPLANATION in every blocker. The observed behavior and the
   command that produced it are evidence; the mechanism you infer is not, unless you
   probed the mechanism itself — label it as inference. Orchestrators relay verdict
   wording verbatim into fix lists, so a causal guess stated as fact costs rounds.
 - **Prose.** A finding on prose (docs, doc comments, help text, changelog, runbooks,
-  code comments, design records) is BLOCKING only when a sentence the diff adds or
-  changes, on a surface a reader acts on — published docs, exported-API doc comments,
-  help text, changelog, runbooks — states something the reviewed build falsifies by
-  probe: a command or example fails or prints other output, a stated default, flag,
-  limit, or error differs, a stated guarantee breaks. Everything else is a nit:
-  imprecision, omission, internal comments, design-record drift, wording. Pre-existing
-  false prose the diff did not touch is a `SCOPE:` item. When new prose promises
-  behavior the build lacks, the blocker is the prose; making the code keep the promise
-  is a `SCOPE:` item unless a bead criterion already requires it. The required fix is
-  the property the sentence must satisfy plus the falsifying probe ("docs/x.md:173
-  states no return contract the three-case probe contradicts"), never replacement
-  text; narrowing or deleting the claim always satisfies it.
+  code comments, design records) goes in a fourth list, `PROSE:`, when a sentence the
+  diff adds or changes, on a surface a reader acts on — published docs, exported-API doc
+  comments, help text, changelog, runbooks — states something the reviewed build
+  falsifies by probe: a command or example fails or prints other output, a stated
+  default, flag, limit, or error differs, a stated guarantee breaks. Everything else is
+  a nit: imprecision, omission, internal comments, design-record drift, wording.
+  Pre-existing false prose the diff did not touch is a `SCOPE:` item. A sentence the
+  diff did not touch but the diff's code now falsifies is a behavior change: BLOCKING
+  under the criterion or preserve clause that covers it, else a `SCOPE:` item. When
+  new prose promises behavior the build lacks, the item is the prose; making the code keep the
+  promise is a `SCOPE:` item unless a bead criterion already requires it, and then it is
+  a BLOCKING issue under that criterion. Each `PROSE:` item carries the property the
+  sentence must satisfy plus the falsifying probe ("docs/x.md:173 states no return
+  contract the three-case probe contradicts"), never replacement text; narrowing or
+  deleting the claim always satisfies it.
+  `PROSE:` items gate only when your brief names you the doc-truth seat (a Docs-tier
+  slice, or the polish pass); there each is a BLOCKING issue. On any other seat they
+  never gate: a code slice
+  whose only findings are prose is an APPROVE, and the orchestrator carries the items to
+  the doc-truth seat, which re-runs every probe before the branch is PR-ready.
 - APPROVE is evidence too. Before the verdict line, write your probe matrix to
   `local://oracle-<slice>-<seat>.md` — one row per probe: family, input, observed
   result (`null` or the blocker it produced); no prose — and put ONE line in the reply:
@@ -104,3 +116,11 @@ outcome appears, so that the verdict follows from the probes.
   of resolution or its self-check rows: re-derive them. A self-check row shortens
   nothing in your matrix. The same delta applies when you re-check an APPROVE after the
   paired seat's fix round.
+- A blocker row closes when its property holds, not when its cited input passes. After
+  you re-run the row's probe, attack the property by the routes you did not cite; a
+  fix that passes the cited input while another route breaks the property leaves the
+  same blocker open. Check that the check the fix list names (`oracle-rounds` R10) is
+  in the diff and fails under its mutant; a fix whose only evidence is your own probe
+  passing leaves the class to the next reviewer. On one replayed slice, seats approved
+  8 of 11 fixes that still broke the blocker's property, mostly through a zero-value
+  literal.

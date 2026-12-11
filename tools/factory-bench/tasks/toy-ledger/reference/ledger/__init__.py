@@ -1,9 +1,11 @@
 """Double-entry ledger."""
 import re
 from collections import Counter
-from decimal import Decimal
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Context, Decimal
 
 _AMOUNT = re.compile(r"-?\d+(\.\d+)?\Z")
+# Exact arithmetic: amounts are valid at any length, so sums must not round.
+_EXACT = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN)
 
 
 class Ledger:
@@ -48,7 +50,7 @@ class Ledger:
         txn_id = len(self._txns) + 1
         lines = {}
         for account, value in parsed:
-            lines[account] = lines.get(account, self._zero(account)) + value
+            lines[account] = _EXACT.add(lines.get(account, self._zero(account)), value)
         self._txns.append({"when": when, "lines": lines, "reverses": reverses, "reversed_by": None})
         if key is not None:
             self._keys[key] = (fingerprint, txn_id)
@@ -81,7 +83,7 @@ class Ledger:
         sums = {}
         for account, value in parsed:
             cur = self._currency[account]
-            sums[cur] = sums.get(cur, 0) + value
+            sums[cur] = _EXACT.add(sums.get(cur, Decimal(0)), value)
         for cur, total in sums.items():
             if total != 0:
                 raise ValueError(f"{cur} entries sum to {total}, not zero")
@@ -108,7 +110,7 @@ class Ledger:
         for account in txn["lines"]:
             if account in self._closed:
                 raise ValueError(f"account {account} is closed")
-        new_id = self._commit([(a, -v) for a, v in txn["lines"].items()], when, key, fingerprint, reverses=txn_id)
+        new_id = self._commit([(a, _EXACT.minus(v)) for a, v in txn["lines"].items()], when, key, fingerprint, reverses=txn_id)
         txn["reversed_by"] = new_id
         return new_id
 
@@ -118,7 +120,7 @@ class Ledger:
         total = self._zero(account)
         for txn in self._txns:
             if (at is None or txn["when"] <= at) and account in txn["lines"]:
-                total += txn["lines"][account]
+                total = _EXACT.add(total, txn["lines"][account])
         return total
 
     def balances(self, *, at=None):
@@ -144,7 +146,7 @@ class Ledger:
         for when, txn_id, amount in rows:
             if when >= end:
                 break
-            running += amount
+            running = _EXACT.add(running, amount)
             if when >= start:
                 out.append((when, txn_id, amount, running))
         return out

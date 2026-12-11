@@ -31,7 +31,8 @@ build and run in scratch copies.
    existed at filing (base build), name the fixing commit, and run the mutant yourself:
    under the mutant with the new test REMOVED the full suite must be green — that is the
    hole the test fills — and with it back, the new test's module alone goes red. Invoke
-   the full suite the way CI invokes it, not the way the implementer invoked it, and
+   the full suite the way CI invokes it, not the way the implementer invoked it (the
+   slice leg, when your brief names one: dependent targets run at the merge), and
    confirm its executed-test count includes the new test: a mutant green in the harness
    while the shipped artifact dies means the test supplies an input production does not.
    A regression test that passes under the mutant discriminates nothing.
@@ -41,8 +42,9 @@ build and run in scratch copies.
    reading the guard.
 6. **Docs state binary truth.** Run every published example, command, and flag in
    changed docs verbatim against the reviewed build; verify every stated default by
-   probe. A mismatch in a sentence the diff adds or changes is BLOCKING even when the
-   code is right; class and required fix follow the `oracle` def's prose rule.
+   probe. A mismatch in a sentence the diff adds or changes is a finding even when the
+   code is right; its list (`PROSE:`, which gates a doc-truth seat only) and its
+   required fix follow the `oracle` def's prose rule.
 7. **Gate honesty.** A check the change marks skipped, expected-fail, or "known red" is
    not green. Run it; if it fails, the fix is a hermetic pin (stub network and heavy
    dependencies) that keeps coverage, not documentation of the red. A pin is a test, not
@@ -53,5 +55,5 @@ build and run in scratch copies.
 Per the `oracle` def: itemized BLOCKING with file:line and probe evidence, nits
 separate, probe matrix out of band. The matrix rows here are: criterion or claim,
 build (base / reviewed), command, observed result. Base-passes-what-the-change-claims
-and doc-vs-binary mismatch under the prose rule are always BLOCKING; unverifiable
-criteria are BLOCKING as brief defects.
+is always BLOCKING; a doc-vs-binary mismatch is a `PROSE:` item under the prose rule;
+unverifiable criteria are BLOCKING as brief defects.

@@ -8,7 +8,25 @@ let
   inherit (final) unstable;
 in
 {
-  beads = inputs.beads.packages.${system}.default;
+  # beads' own package, plus one line: its postPatch sets go.mod's `go` to the
+  # Go it builds with but leaves `toolchain go1.27.4`, so once nixpkgs' Go
+  # reached 1.27.4 the two matched and the build stopped at "go: updates to
+  # go.mod needed". Dropping the toolchain line fixes that for any Go. Remove
+  # this override once upstream's default.nix does the same.
+  beads =
+    (import inputs.nixpkgs {
+      inherit system;
+      overlays = [
+        inputs.beads.overlays.default
+        (_: bprev: {
+          beads-unwrapped = bprev.beads-unwrapped.overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              go mod edit -toolchain=none
+            '';
+          });
+        })
+      ];
+    }).beads;
 
   # Version pin and LD_LIBRARY_PATH wrapper live in the dpoage/omp-flake fork;
   # bump with `nix flake update omp-flake`.

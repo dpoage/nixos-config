@@ -1,10 +1,22 @@
 ---
-description: Roll your own context over with new_context at natural cutover points, once the window nears its rollover threshold
+description: You decide when to roll your context over with new_context; context size notes start at 300k and the target limit is 384k
 alwaysApply: true
 ---
 # Context rollover
 
-If your tools include `context_notes` and `new_context`, roll your own context over at a natural cutover point, but only after this window has received the runtime reminder that "the current context window is nearing its rollover threshold". Before that reminder, do not roll over: the window still has ample room. After it, take the next natural cutover point instead of waiting for the automatic rollover, which cuts work in the middle of a unit and loses the reasoning behind it.
+If your tools include `context_notes` and `new_context`, you decide when this context window ends. omp rolls a window over on its own only at the model limit, in the middle of whatever unit is running.
+
+A rollover keeps the notebook and the most recent tool calls. All other raw output leaves the window. It stays readable through `history://current/full`.
+
+## When to roll over
+
+You cannot see the size of the window. The runtime sends a context size note when the window reaches about 300k tokens, again at 384k, and at intervals after that.
+
+- Before the first note, a rollover is allowed and seldom worth its cost: it discards a cached window that still has room.
+- After the first note, call `new_context` at the next natural cutover point.
+- 384k is the target limit. Continue past 384k only for a compelling reason, for example a debug loop whose raw output the notebook cannot hold. Roll over when that reason ends.
+
+Every request pays for the whole window, and the oldest work in a large window is the work you no longer read. A rollover that you place at a cutover point loses nothing. A rollover at the model limit loses the reasoning behind the unit that it cuts.
 
 A natural cutover point is a moment when the finished work no longer needs its raw tool output:
 
@@ -15,10 +27,7 @@ A natural cutover point is a moment when the finished work no longer needs its r
 - An investigation ends, and you recorded its conclusion.
 - The user moves to an unrelated topic.
 
-Roll over at a cutover point only if the threshold reminder has arrived in this window, work remains in this session, and the window holds earlier work that you no longer read. Skip the rollover in these cases:
-
-- You are about to give your final answer or yield. A checkpoint reminder that arrives after your final answer overrides this case.
-- You are in the middle of a debug loop, or you have edits whose reasons are not recorded.
+If this reply is your final answer or a yield and no work remains in the session, do not roll over.
 
 ## Procedure
 
@@ -28,4 +37,4 @@ Roll over at a cutover point only if the threshold reminder has arrived in this 
 
 After a rollover, treat the notebook as the source of truth. To recover a detail that the notebook omits, use `grep` or `read` on `history://current/full`.
 
-Keep the notebook current between cutover points too. Update it when a decision changes, so an automatic rollover at the window limit loses nothing.
+Keep the notebook current between cutover points too. Update it when a decision changes, so that a rollover at any moment loses nothing.

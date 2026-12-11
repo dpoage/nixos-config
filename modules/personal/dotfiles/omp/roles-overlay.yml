@@ -40,16 +40,13 @@ defaultThinkingLevel: medium
 # Notes-backed context windows: adds context_notes/new_context, so a long-running
 # main session (an arbiter) can roll its own context over without losing its
 # attached background agents, instead of summary compaction.
-# Rollover rules wait for the near-threshold reminder (~32k before the trigger),
-# so it lands at ~352k; 384k is the automatic rollover backstop.
+# The agent decides when to roll over (rules/context-rollover.md), and the
+# context-size-notice extension tells it the window size from 300k. No
+# thresholdTokens is set, so omp rolls a window over on its own only at the
+# reserve-based limit (window minus 15%: 850k on a 1M window), which guards
+# against overflow.
 compaction:
   experimentalContextManagement: true
-  thresholdTokens: 384000
-
-# TTSR rules fire once per session by default; the checkpoint rule must re-fire, but rarely.
-ttsr:
-  repeatMode: after-gap
-  repeatGap: 60
 
 retry:
   # Walk the chains on outages and 5xx too, not only on quota walls.

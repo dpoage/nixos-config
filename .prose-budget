@@ -4,3 +4,5 @@ budget 296103
 **/agents/skills/**/*.md
 **/omp/agents/*.md
 **/omp/rules/*.md
+# A bench arm keeps a frozen copy of an old definition. It is a fixture: pruning it breaks the arm.
+:(exclude)tools/factory-bench/arms/**

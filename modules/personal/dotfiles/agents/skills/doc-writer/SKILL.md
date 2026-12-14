@@ -76,6 +76,22 @@ Prose documentation only. GitHub posts (comments, issues, PRs, reviews) follow
   reproduce a stale one.
 - When behavior is uncertain, test it. Do not paper over the gap with a vague modal.
 
+## Consolidation pass
+
+After drafting, cut the draft to about one tenth of its length. The target is too
+steep for trimming words, so it forces you to delete whole ideas: restated context,
+narration, motivation the reader did not ask for, summaries of the page itself.
+
+1. List every fact the reader needs: commands, values, defaults, conditions,
+   warnings, prerequisites, decisions.
+2. Rewrite the draft to about 1/10 of its length.
+3. Check each listed fact against the rewrite. Restore any fact the rewrite lost.
+4. Add no new fact during the pass.
+
+The fact list sets the floor, not the ratio. If the draft is already tight, stop
+when only listed facts remain. Compression never overrides the STE rules: keep the
+articles and full sentences. Cut ideas, not grammar.
+
 ## Skill files
 
 A skill is loaded into a worker's context, so every cross-reference can cost a load.

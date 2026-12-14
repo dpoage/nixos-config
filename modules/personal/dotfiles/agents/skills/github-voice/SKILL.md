@@ -16,6 +16,9 @@ complete comment: "stale", "it doesn't", "was merged elsewhere", "fix should be 
 "oh this is done". Never pad. If a bare PR/issue link answers the thread, the link
 IS the comment ("duplicate of #203").
 
+Before posting a drafted comment, cut it to about 1/10 of its length. Keep the
+result or disposition, the evidence links, and the ask; delete the rest.
+
 ## Rules
 
 - No greetings, sign-offs, thanks, or restating the thread. Start with the substance:

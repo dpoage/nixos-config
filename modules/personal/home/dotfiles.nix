@@ -7,6 +7,10 @@
     ../dotfiles/agents/skills/github-voice/SKILL.md;
 
   # Agent skills (~/.agents/skills)
+  home.file.".agents/skills/acceptance-brief/SKILL.md".source =
+    ../dotfiles/agents/skills/acceptance-brief/SKILL.md;
+  home.file.".agents/skills/translate/SKILL.md".source =
+    ../dotfiles/agents/skills/translate/SKILL.md;
   home.file.".agents/skills/arbiter-architect/SKILL.md".source =
     ../dotfiles/agents/skills/arbiter-architect/SKILL.md;
   home.file.".agents/skills/oracle-rounds/SKILL.md".source =

@@ -48,6 +48,15 @@ for f in "$src"/omp/rules/*.md; do
   fi
   sync "$f" "$HOME/.omp/agent/rules/$name"
 done
+for f in "$HOME"/.omp/agent/rules/*.md; do
+  [[ -e $f ]] || continue
+  name=$(basename "$f")
+  if [[ ! -f "$src/omp/rules/$name" ]]; then
+    rm -f "$f"
+    echo "removed ~/.omp/agent/rules/$name"
+    changed=$((changed + 1))
+  fi
+done
 
 sync "$src/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
 sync "$src/agents/skills/github-voice/SKILL.md" "$HOME/.claude/github-voice.md"

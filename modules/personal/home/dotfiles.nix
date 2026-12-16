@@ -79,8 +79,6 @@
       [ "@GIT_NAME@" "@GIT_EMAIL@" ]
       [ config.programs.git.settings.user.name config.programs.git.settings.user.email ]
       (builtins.readFile ../dotfiles/omp/rules/git-authorship.md);
-  home.file.".omp/agent/rules/terse-comments.md".source =
-    ../dotfiles/omp/rules/terse-comments.md;
   home.file.".omp/agent/rules/context-rollover.md".source =
     ../dotfiles/omp/rules/context-rollover.md;
   home.file.".omp/agent/rules/unverified-done.md".source =
@@ -89,16 +87,6 @@
     ../dotfiles/omp/rules/unpushed-session-end.md;
   home.file.".omp/agent/rules/oracle-probe-evidence.md".source =
     ../dotfiles/omp/rules/oracle-probe-evidence.md;
-  home.file.".omp/agent/rules/implementer-self-verdict.md".source =
-    ../dotfiles/omp/rules/implementer-self-verdict.md;
-  home.file.".omp/agent/rules/swallowed-error.md".source =
-    ../dotfiles/omp/rules/swallowed-error.md;
-  home.file.".omp/agent/rules/repinned-test.md".source =
-    ../dotfiles/omp/rules/repinned-test.md;
-  home.file.".omp/agent/rules/compat-shim.md".source =
-    ../dotfiles/omp/rules/compat-shim.md;
-  home.file.".omp/agent/rules/narrating-comment.md".source =
-    ../dotfiles/omp/rules/narrating-comment.md;
 
   # OMP extensions (~/.omp/agent/extensions)
   home.file.".omp/agent/extensions/context-size-notice.ts".source =

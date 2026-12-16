@@ -104,9 +104,6 @@ func (tl *Timeline) Scope() *Timeline {
 
 Test doc, 5 lines → 0. `TestCollector_StopUnblocksWaiters` already says it.
 
-Writing agents get the same rules from the `terse-comments` TTSR rule, which interrupts
-any edit that adds five or more consecutive comment lines.
-
 ## Workflow
 
 1. **Scope.** Default to files touched in the working diff or branch; otherwise the

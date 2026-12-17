@@ -57,6 +57,12 @@
     ../dotfiles/agents/skills/type-driven-design/elixir.md;
   home.file.".agents/skills/skill-review/SKILL.md".source =
     ../dotfiles/agents/skills/skill-review/SKILL.md;
+  home.file.".agents/skills/hill-climb/SKILL.md".source =
+    ../dotfiles/agents/skills/hill-climb/SKILL.md;
+  home.file.".agents/skills/hill-climb/performance.md".source =
+    ../dotfiles/agents/skills/hill-climb/performance.md;
+  home.file.".agents/skills/hill-climb/ui.md".source =
+    ../dotfiles/agents/skills/hill-climb/ui.md;
 
   # OMP agent definitions (~/.omp/agent/agents)
   home.file.".omp/agent/agents/oracle.md".source =

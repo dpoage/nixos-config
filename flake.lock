@@ -392,11 +392,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797386629,
-        "narHash": "sha256-//cJv2L7s2bpYu4I0RcIq2Gz+CoC7/GAFE5aWw9wpMQ=",
+        "lastModified": 1797511161,
+        "narHash": "sha256-vVbv4w0VLd8R2esfUYO2ScLGQ1BHlw9kWgILfn/eYAs=",
         "owner": "dpoage",
         "repo": "omp-flake",
-        "rev": "cb9d29fe1f4707b11724ac1282b2786a7f42a294",
+        "rev": "abbd18d8dd018b2aac909266a8d0e53de54bfe5c",
         "type": "github"
       },
       "original": {

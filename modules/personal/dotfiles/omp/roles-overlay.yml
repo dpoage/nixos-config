@@ -22,9 +22,9 @@
 # turns and providers.autoThinkingMaxEffort cannot go below xhigh. GLM-5.3's
 # ladder is low/high/max (no medium), so its roles pin high.
 modelRoles:
-  ORACLE: anthropic/claude-opus-5-5:high
+  ORACLE: anthropic/claude-opus-5-6:high
   AUGUR: zai/glm-5.3:high
-  ARCHITECT: anthropic/claude-opus-5-5:medium
+  ARCHITECT: anthropic/claude-opus-5-6:medium
   # opencode-go's name for DeepSeek Flash (the deepseek provider's deepseek-flash).
   IMPLEMENTER: opencode-go/deepseek-v4.1-flash:high
   # Fan-out sweepers an oracle spawns per unit x bug family; leads only, the
@@ -53,11 +53,11 @@ retry:
   fallbackOn: any
   fallbackChains:
     AUGUR:
-      - anthropic/claude-opus-5-5
+      - anthropic/claude-opus-5-6
     IMPLEMENTER:
       - commandcode/deepseek/deepseek-v4.1-flash
       - deepseek/deepseek-flash
-      - anthropic/claude-sonnet-5-5
+      - anthropic/claude-sonnet-5-6
     SWEEP: []
     # No fallback: falling back to the authoring model would quietly remove the
     # second opinion. A failed review is visible; a same-model one is not.

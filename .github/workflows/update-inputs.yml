@@ -1,7 +1,7 @@
 # Daily flake-input bump, committed straight to main (pull requests are
 # disabled on this repo, which rules out Dependabot). Inputs move in groups;
-# a group lands only if ci/check.sh passes with it. A failing group is
-# reverted and the run fails so GitHub notifies; the other groups still land.
+# a group lands only if ci/check.sh --inputs-only passes with it. A failing
+# group is reverted and the run fails so GitHub notifies; the others still land.
 name: Update flake inputs
 
 on:
@@ -29,10 +29,10 @@ jobs:
           set -euo pipefail
           # pattern-cli is private git+ssh: never updated here.
           release="nixpkgs home-manager nixvim"
-          rest=$(jq -r --arg skip "omp-flake pattern-cli $release" \
+          rest=$(jq -r --arg skip "omp-flake blood-nix pattern-cli $release" \
             '.nodes.root.inputs | keys[] | select(. as $k | $skip | split(" ") | index($k) | not)' \
             flake.lock | xargs)
-          groups=("omp-flake" "$release" "$rest")
+          groups=("omp-flake" "blood-nix" "$release" "$rest")
 
           landed=() failed=()
           for group in "${groups[@]}"; do
@@ -42,7 +42,7 @@ jobs:
             nix flake update $group
             if cmp -s flake.lock flake.lock.good; then
               echo "up to date"
-            elif ci/check.sh; then
+            elif ci/check.sh --inputs-only; then
               landed+=("$group")
             else
               echo "::error title=update-inputs::check failed with: $group"

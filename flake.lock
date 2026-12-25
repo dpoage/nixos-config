@@ -88,6 +88,26 @@
         "type": "github"
       }
     },
+    "blood-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798214065,
+        "narHash": "sha256-rFxUX2vnhxBxir5emSfFzsl7OulWr1fCm47GN60twWY=",
+        "owner": "grisetio",
+        "repo": "blood-nix",
+        "rev": "2fc168fc7611d011ecacc20c7e6a6d3ed063c89d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "grisetio",
+        "repo": "blood-nix",
+        "type": "github"
+      }
+    },
     "firefox-gnome-theme": {
       "flake": false,
       "locked": {
@@ -429,6 +449,7 @@
     "root": {
       "inputs": {
         "beads": "beads",
+        "blood-nix": "blood-nix",
         "home-manager": "home-manager",
         "microvm": "microvm",
         "nix-index-database": "nix-index-database",

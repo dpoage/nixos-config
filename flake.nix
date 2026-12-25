@@ -40,6 +40,10 @@
       url = "github:nix-community/stylix/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    blood-nix = {
+      url = "github:grisetio/blood-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -107,7 +111,12 @@
         core
         nixvim.nixosModules.nixvim
         inputs.stylix.nixosModules.stylix
-        { home-manager.sharedModules = [ nix-index-database.homeModules.nix-index ]; }
+        {
+          home-manager.sharedModules = [
+            nix-index-database.homeModules.nix-index
+            inputs.blood-nix.homeManagerModules.default
+          ];
+        }
         { nixpkgs.overlays = [ overlays.personal ]; }
         # Keep every input's source alive as long as the generation is: the
         # unattended root upgrade (modules/core/base.nix) cannot refetch the

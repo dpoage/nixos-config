@@ -187,6 +187,9 @@ in
     enableZshIntegration = true;
   };
 
+  # Blood language (blood-nix input); also installs the LLD that `blood` links with.
+  programs.blood.enable = true;
+
   # Put `go install` output (GOPATH/bin) on PATH. Entries are expanded in a
   # double-quoted context, so $HOME resolves at session init. Lets binaries
   # like `go install github.com/dpoage/bugbot@latest` run by bare name.

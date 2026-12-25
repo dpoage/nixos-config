@@ -63,6 +63,18 @@
     ../dotfiles/agents/skills/hill-climb/performance.md;
   home.file.".agents/skills/hill-climb/ui.md".source =
     ../dotfiles/agents/skills/hill-climb/ui.md;
+  home.file.".agents/skills/cloud-desk/SKILL.md".source =
+    ../dotfiles/agents/skills/cloud-desk/SKILL.md;
+  home.file.".agents/skills/cloud-desk/desk.sh".source =
+    ../dotfiles/agents/skills/cloud-desk/desk.sh;
+  home.file.".agents/skills/cloud-desk/_common.md".source =
+    ../dotfiles/agents/skills/cloud-desk/_common.md;
+  home.file.".agents/skills/cloud-desk/_slice.md".source =
+    ../dotfiles/agents/skills/cloud-desk/_slice.md;
+  home.file.".agents/skills/cloud-desk/_verify.md".source =
+    ../dotfiles/agents/skills/cloud-desk/_verify.md;
+  home.file.".agents/skills/cloud-desk/_hunt.md".source =
+    ../dotfiles/agents/skills/cloud-desk/_hunt.md;
 
   # OMP agent definitions (~/.omp/agent/agents)
   home.file.".omp/agent/agents/oracle.md".source =

@@ -104,9 +104,12 @@ desk base <hash> origin/main <name>   # one commit on the pushed parent; pushes 
 desk push-base <name>                 # pushes cloud/base-<name>
 ```
 
-- `base` puts each new media file back to the pushed version or leaves it out, and
+- `base` compares the tree with the pushed parent file by file. It puts each media file
+  that differs back to the parent's version, or leaves it out if the parent has none, and
   prints what it did. Read that list.
-- `push-base` checks the new objects again and refuses if one matches `MEDIA_RE`. The push
+- Compare with the parent, never with "what origin does not have yet": a file that an old
+  branch already holds on origin is not new to origin and passes that check.
+- `push-base` makes the comparison again and refuses if a media file differs. The push
   is tied to the check on purpose: a check in one command and a push in another let a file
   through.
 - Models, pictures, sounds, makers' documents and keys never go up. A file goes into the

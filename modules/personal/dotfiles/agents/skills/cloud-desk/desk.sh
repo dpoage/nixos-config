@@ -15,8 +15,9 @@ fi
 fetch_cloud() { git -C "$G" fetch -q --prune origin '+refs/heads/cloud/*:refs/heads/cloud/*'; }
 first_line() { git -C "$G" show "$1:cloud-report/REPORT.md" 2>/dev/null | grep -m1 . | cut -c1-200; }
 session_id() { awk -F'\t' -v n="$1" '$1==n{i=$2} END{print i}' "$D/sessions.tsv"; }
-new_media() { # <commit>: media paths among the objects that origin does not have yet
-  git -C "$G" rev-list --objects "$1" --not --remotes=origin | awk 'NF>1{print $2}' | { grep -Ei "$MEDIA_RE" || true; }
+new_media() { # <commit>: media paths that the commit adds or changes against its parent. Compared file by file:
+  # a check of "objects new to origin" misses a file that some older branch on origin already holds.
+  git -C "$G" diff --no-renames --name-only --diff-filter=AMT "$1^" "$1" | { grep -Ei "$MEDIA_RE" || true; }
 }
 no_report_tree() { # <tree sha>: prints the sha of the same tree without cloud-report/
   gh api "$API/git/trees" -f base_tree="$1" -f 'tree[][path]=cloud-report' -f 'tree[][mode]=040000' \
@@ -121,10 +122,10 @@ get) # get <branch>...: copies the branch's whole cloud-report/ into reports/<br
 base) # base <hash> <pushed parent, e.g. origin/main> <name>: ONE commit with <hash>'s tree on the parent, new media put back or left out. Pushes NOTHING.
   T=${1:?hash}; P=${2:?pushed parent ref}; N=${3:?name}; W=$D/tmp
   git -C "$G" fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*' || die "fetch failed"
+  [ -z "$(git -C "$G" rev-list -n1 "$P" --not --remotes=origin)" ] || die "the parent $P is not on origin"
   ( set -e; cd "$G"; export TMPDIR=$W GIT_INDEX_FILE=$W/ix.$N; rm -f "$GIT_INDEX_FILE"
     git read-tree "$T"
-    git rev-list --objects "$T" --not --remotes=origin | cut -d' ' -f1 | sort -u > "$W/b.$N"
-    git ls-tree -r "$T" | awk 'NR==FNR{n[$1]=1;next} ($3 in n)' "$W/b.$N" - | cut -f2 | { grep -Ei "$MEDIA_RE" || true; } > "$W/bad.$N"
+    git diff --no-renames --name-only --diff-filter=AMT "$P" "$T" | { grep -Ei "$MEDIA_RE" || true; } > "$W/bad.$N"
     while read -r f; do o=$(git ls-tree "$P" -- "$f")
       if [ -n "$o" ]; then echo "back: $f"; printf '%s\n' "$o" | git update-index --index-info
       else echo "OUT: $f"; printf '0 0000000000000000000000000000000000000000\t%s\n' "$f" | git update-index --index-info; fi
@@ -134,12 +135,13 @@ base) # base <hash> <pushed parent, e.g. origin/main> <name>: ONE commit with <h
     echo "$c" > "$W/base.$N"
     echo "differs from $T:"; git diff --name-only "$c" "$T"
     echo "base-$N $c" ) || die "base failed"
-  echo "MEDIA AMONG THE NEW OBJECTS:"; m=$(new_media "$(cat "$W/base.$N")"); echo "${m:-none}" ;;
+  echo "MEDIA THAT DIFFERS FROM THE PARENT:"; m=$(new_media "$(cat "$W/base.$N")"); echo "${m:-none}" ;;
 
-push-base) # push-base <name>: pushes the commit that "base <..> <name>" made to cloud/base-<name>; refuses if a media file is among the new objects
+push-base) # push-base <name>: pushes the commit that "base <..> <name>" made to cloud/base-<name>; refuses if a media file differs from the pushed parent
   N=${1:?name}; c=$(cat "$D/tmp/base.$N" 2>/dev/null) || die "no base named $N: run 'base' first"
   git -C "$G" fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*' || die "fetch failed"
-  m=$(new_media "$c"); [ -z "$m" ] || die "REFUSED, media among the new objects:
+  [ -z "$(git -C "$G" rev-list -n1 "$c^" --not --remotes=origin)" ] || die "REFUSED, the base's parent is not on origin"
+  m=$(new_media "$c"); [ -z "$m" ] || die "REFUSED, media that differs from the pushed parent:
 $m"
   git -C "$G" push origin "$c:refs/heads/cloud/base-$N" ;;
 

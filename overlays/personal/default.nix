@@ -8,7 +8,21 @@ let
   inherit (final) unstable;
 in
 {
-  beads = inputs.beads.packages.${system}.default;
+  # beads' postPatch sets go.mod's `go` line to nixpkgs' Go but keeps its
+  # `toolchain` line. Once the two match (Go 1.27.5), Go calls the latter
+  # redundant and fails with "updates to go.mod needed". Drop this override
+  # when upstream's default.nix removes the toolchain line.
+  beads =
+    (inputs.nixpkgs.legacyPackages.${system}.appendOverlays [
+      inputs.beads.overlays.default
+      (_: beadsPrev: {
+        beads-unwrapped = beadsPrev.beads-unwrapped.overrideAttrs (old: {
+          postPatch = old.postPatch + ''
+            go mod edit -toolchain=none
+          '';
+        });
+      })
+    ]).beads;
 
   # Version pin and LD_LIBRARY_PATH wrapper live in the dpoage/omp-flake fork;
   # bump with `nix flake update omp-flake`.

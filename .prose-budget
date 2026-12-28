@@ -1,4 +1,5 @@
-budget 308569
+budget 57259
+skill-limit 65536
 **/AGENTS.md
 **/CLAUDE.md
 **/agents/skills/**/*.md

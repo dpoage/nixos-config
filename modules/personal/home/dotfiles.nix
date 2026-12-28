@@ -75,6 +75,16 @@
     ../dotfiles/agents/skills/cloud-desk/_verify.md;
   home.file.".agents/skills/cloud-desk/_hunt.md".source =
     ../dotfiles/agents/skills/cloud-desk/_hunt.md;
+  home.file.".agents/skills/pattern-tickets/SKILL.md".source =
+    ../dotfiles/agents/skills/pattern-tickets/SKILL.md;
+  home.file.".agents/skills/pattern-tickets/wg.py" = {
+    source = ../dotfiles/agents/skills/pattern-tickets/wg.py;
+    executable = true;
+  };
+  home.file.".agents/skills/pattern-tickets/beads_sweep.py" = {
+    source = ../dotfiles/agents/skills/pattern-tickets/beads_sweep.py;
+    executable = true;
+  };
 
   # OMP agent definitions (~/.omp/agent/agents)
   home.file.".omp/agent/agents/oracle.md".source =

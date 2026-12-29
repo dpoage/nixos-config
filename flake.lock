@@ -75,11 +75,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798454174,
-        "narHash": "sha256-RCOVlj1wl00pdJfpyREUl4BNYYvM6gHxs1sCGwyHGP0=",
+        "lastModified": 1798540236,
+        "narHash": "sha256-OaJEEMQYbM4/qjg0sa4wXACdkM/IDO397/q2HsWoSFc=",
         "owner": "gastownhall",
         "repo": "beads",
-        "rev": "2298d94c7829a15aa0b6db1da6bbc9ee4613dac5",
+        "rev": "0c7c59330f4d47d492923af2575eee1e7051941f",
         "type": "github"
       },
       "original": {
@@ -95,11 +95,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798405436,
-        "narHash": "sha256-Pn6VP3MAGnpnaXUaOhYVxJv5aDk+7TMwEFPqbjku1Es=",
+        "lastModified": 1798490942,
+        "narHash": "sha256-a7icf1pAnFuANuhRRPE9kCBW4uZ6wlInkS/Px3CdXcU=",
         "owner": "grisetio",
         "repo": "blood-nix",
-        "rev": "de6fe54b484a098be4a10147310fe958591a29f4",
+        "rev": "b4b672b9362f8decec30203eb5aaf5cc40149a58",
         "type": "github"
       },
       "original": {
@@ -284,11 +284,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1798301337,
-        "narHash": "sha256-mMkFI51qykggKq8Ad/dP+o3ezpJrFj6h3aGl+RGw6tU=",
+        "lastModified": 1798530607,
+        "narHash": "sha256-NdaCwYweILoRB5oQ0moIzKQt8jEG8iz5RITKekndzqk=",
         "owner": "nixos",
         "repo": "nixos-hardware",
-        "rev": "c9ac4ad6463f8ad06d145ba850c41260a1048df6",
+        "rev": "d53962be76d4a0852b24401eb6c65904cfb3b7fb",
         "type": "github"
       },
       "original": {
@@ -313,11 +313,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1798271609,
-        "narHash": "sha256-RyqXT19cGiIB62mtaHsO+FqelbvC+LbF0q211xQyCxY=",
+        "lastModified": 1798465808,
+        "narHash": "sha256-5MIUMnEVzI7fB5zVYtp7fVQCyDzDlwexov826oEZs/E=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "08188e72276848880a783b2a36619fe3766f3173",
+        "rev": "c4761e97a7a1219b83355ea42658cecc5f6d9b40",
         "type": "github"
       },
       "original": {
@@ -412,11 +412,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798473273,
-        "narHash": "sha256-Ia/OHKR2Ep5mVavYcEDgNJzosucV2rW6y6Z19lBQCac=",
+        "lastModified": 1798555475,
+        "narHash": "sha256-vtGFljQ9YpX+FrU25Yzrg8eOX2jVYPTR6pFFSL69K2k=",
         "owner": "dpoage",
         "repo": "omp-flake",
-        "rev": "514ff6e20b60f375135933ab509bfe135d12f6c6",
+        "rev": "1f9ff56924a157b7aaeafd5db945e0c986e3c5e0",
         "type": "github"
       },
       "original": {

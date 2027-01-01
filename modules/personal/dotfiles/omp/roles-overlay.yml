@@ -22,14 +22,16 @@
 # Claude fallback would put both seats on one family. Chains keyed by model
 # (`anthropic/*` in config.yml) still apply and only switch accounts.
 #
-# Thinking levels are fixed, not `auto`: auto resolved to xhigh on ~70% of
-# turns and providers.autoThinkingMaxEffort cannot go below xhigh. DeepSeek
-# Flash's ladder is low/high/max (no medium), so its role pins high.
+# Thinking levels are fixed, not `auto`: on 2027-01-01 auto gave an ordinary
+# one-module slice high and an open-ended one xhigh, and
+# providers.autoThinkingMaxEffort cannot go below xhigh. Medium is the default;
+# a session raises the few hard agents (procedure, Capability allocation).
+# DeepSeek Flash's ladder is low/high/max (no medium), so its role pins high.
 modelRoles:
-  IMPLEMENTER: anthropic/claude-opus-5-6:high
-  AUGUR: anthropic/claude-opus-5-6:high
+  IMPLEMENTER: anthropic/claude-opus-5-6:medium
+  AUGUR: anthropic/claude-opus-5-6:medium
   ARCHITECT: anthropic/claude-opus-5-6:medium
-  ORACLE: anthropic/claude-sonnet-5-6:high
+  ORACLE: anthropic/claude-sonnet-5-6:medium
   ORACLE_B: commandcode/deepseek/deepseek-v4.1-flash:high
   # Fan-out sweepers an oracle spawns per unit x bug family; leads only, the
   # oracle re-runs every candidate. High fan-out, so the cheapest capable model.
@@ -75,6 +77,9 @@ task:
   agentModelOverrides:
     implementer: "@IMPLEMENTER"
     implementer-max: "@AUGUR"
+  # The default cap holds every child at its spawner's level. Under a medium
+  # session it ran DeepSeek at low and refused to raise an agent to high.
+  capEffortAtParent: false
   softRequestBudget: 600
   # arbiter (0) -> architect (1) -> oracle (2) -> sweeper (3): the default cap of 2
   # strips `task` from oracles under an architect, so they could not spawn sweepers.

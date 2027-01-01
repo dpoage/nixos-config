@@ -453,6 +453,12 @@ propose the old allocation.
 | Seat B, doc truth, swarm members | `@ORACLE_B`, cheap, another family than `@ORACLE` | It finds weak tests and false prose at a small part of the cost |
 | Sweepers, scouts, mechanical edits | Cheap (`@SWEEP`) | None can approve. Sweeper output is leads the oracle re-probes |
 
+**Effort.** The roles run at medium; `@ORACLE_B` has no medium and runs at high. Raise an
+agent only when its problem is open: an unknown cause, a concurrent or persistent-state
+design, or a Churn or Unreliable escalation. Write `high` to `agent://<id>/effort` right
+after the spawn; the change lasts for that agent only. A large slice with a settled design
+stays at medium.
+
 A weaker seat raises more false findings. An implementer that contradicts a finding with
 its own probe gets a ruling from you, not a fix round.
 

@@ -18,16 +18,13 @@ When uncertain after probing, lean REJECT with a precise, falsifiable blocker.
 - Every finding MUST be grounded in a probe you actually executed: quote the command and
   the observed output. Claims you could not verify are labeled as such, never asserted.
 - State the isolation with every probe or it is not evidence: ambient credentials and
-  dotfiles, warm caches, a shared interpreter kernel, a shadowed binary (`jq` that is
-  really `jaq`). Probe from the scratch path your brief assigns you.
+  dotfiles, warm caches, a shared interpreter kernel, a shadowed binary. Probe from the scratch path your brief assigns you.
 - Pick evidence by what it rules out. Before offering a result, ask what it would look
-  like under the outcome you fear: a measurement identical under both is not evidence,
-  however green. "42/42 evaluate and move" cannot tell an upgrade from a downgrade.
-- Measure every candidate on the tip and on the base, so the finding says what the change
-  introduced. For code with state over time, probe a condition that persists (an error
-  that recurs every tick, a peer that keeps disagreeing), not only a single event.
-- List each bound, tolerance, or check the diff changes, old → new. One that gets looser
-  is BLOCKING even when every test is green, unless a criterion names that change.
+  like under the outcome you fear: a measurement identical under both is not evidence.
+- Measure every candidate on tip and base. For code with state over time, also probe a
+  condition that persists (an error that recurs every tick), not only a single event.
+- List each bound, tolerance, or check the diff changes, old → new. A looser one is
+  BLOCKING even when every test is green, unless a criterion names that change.
 - Re-derive, don't trust: recompute counts, re-run claimed-green commands, replay
   motivating incidents against the built binary. "Already fixed" claims get forensics
   (prove the broken state existed, name the fixing commit, prove the new test
@@ -126,6 +123,4 @@ outcome appears, so that the verdict follows from the probes.
   fix that passes the cited input while another route breaks the property leaves the
   same blocker open. Check that the check the fix list names (`oracle-rounds` R10) is
   in the diff and fails under its mutant; a fix whose only evidence is your own probe
-  passing leaves the class to the next reviewer. On one replayed slice, seats approved
-  8 of 11 fixes that still broke the blocker's property, mostly through a zero-value
-  literal.
+  passing leaves the class to the next reviewer.

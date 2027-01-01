@@ -89,6 +89,12 @@
   # OMP agent definitions (~/.omp/agent/agents)
   home.file.".omp/agent/agents/oracle.md".source =
     ../dotfiles/omp/agents/oracle.md;
+  # Seat B: the same contract on the ORACLE_B model role.
+  home.file.".omp/agent/agents/oracle-b.md".text =
+    builtins.replaceStrings
+      [ "name: oracle\n" "ORACLE model role" "\"@ORACLE\"" ]
+      [ "name: oracle-b\n" "ORACLE_B model role" "\"@ORACLE_B\"" ]
+      (builtins.readFile ../dotfiles/omp/agents/oracle.md);
   home.file.".omp/agent/agents/architect.md".source =
     ../dotfiles/omp/agents/architect.md;
   home.file.".omp/agent/agents/implementer.md".source =

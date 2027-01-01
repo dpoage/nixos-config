@@ -63,11 +63,11 @@ rules; a step here never overrides a rule. Rule numbers (R1–R10) refer to `SKI
    slices it depends on have merged, never when its wave finishes; a wave waits for its
    slowest member. A slice may branch from an approved, unmerged hash if its brief names
    that base. Every brief follows the brief checklist (below).
-6. **Gate each finished slice** with the seats its tier names (`agent: "oracle"`). Spawn
-   the seats when the slice finishes. The verdict contract (`Coverage:` line, matrix,
-   `SCOPE:` list) is in the `oracle` def. Send back an APPROVE that has no matrix. Read a
-   matrix only to reconcile a split verdict. Record each seat's resolved model with its
-   verdict line.
+6. **Gate each finished slice** with the seats its tier names, each on the agent the seat
+   table names. Spawn the seats when the slice finishes. The verdict contract
+   (`Coverage:` line, matrix, `SCOPE:` list) is in the `oracle` def. Send back an APPROVE
+   that has no matrix. Read a matrix only to reconcile a split verdict. Record each
+   seat's resolved model with its verdict line.
    - **Reply audit.** Read `## Status` first. A reply whose Status is not `done` gets
      no seats: answer a `blocked` reply (a seam report follows the Contract escalation
      bullet in step 7), and re-dispatch or re-scope the open criteria of a `partial`
@@ -382,14 +382,14 @@ If a seat's probe hits a higher tier's trigger, the seat REJECTs with `re-tier` 
 blocker, and the slice restarts at step 6 under the new tier. Misfiling a slice to a
 lower tier is silent, so the arbiter or the user audits tiers with the plan.
 
-**Doc-truth seat (Docs tier).** Run `skill://acceptance-replay` step 6 on the sentences
-the diff adds or changes, plus `skill://bug-hunt` family 7. Every `PROSE:` item of the
-`oracle` def's prose rule is a blocker for this seat. No design review, no mutant
-legs, no second seat.
+**Doc-truth seat (Docs tier, `agent: "oracle-b"`).** Run `skill://acceptance-replay`
+step 6 on the sentences the diff adds or changes, plus `skill://bug-hunt` family 7. Every
+`PROSE:` item of the `oracle` def's prose rule is a blocker for this seat. No design
+review, no mutant legs, no second seat.
 
 Seats are tasked to fail for different reasons (R6):
 
-| Slice type | Seat A | Seat B |
+| Slice type | Seat A (`agent: "oracle"`) | Seat B (`agent: "oracle-b"`) |
 |---|---|---|
 | Feature or bug code | `skill://bug-hunt` families for the unit shape, on the diff and its siblings | `skill://acceptance-replay`, then `skill://design-review` |
 | Research or audit doc | Evidence integrity: re-derive counts, grep quotes in primary sources, reproduce claims | Actionability: acceptance fidelity, coverage of the promised space, consistency, downstream use |
@@ -400,9 +400,25 @@ Seat briefs add only the seat's name (A, B, composition, doc-truth), the slice's
 the bead IDs, the criteria with their mutants, the motivating incident, the unit shape,
 and the seat's scratch path.
 
-**Composition brief (step 9).** Subject: `git diff main...<feature>` plus your glue,
-judged against the module map. Inputs: the module map, the file-ownership map, the seam
-records, the glue diff, and the premortem report. Tasks:
+**Swarm option for seat B.** Three cooperating `oracle-b` agents fill seat B in place of
+one. Use it when the user or the arbiter asks for it, and record it in the slice map.
+Seat A still runs. Spawn the three in one batch with the same seat B brief, plus these
+rules and the `agent://` addresses of the other two members:
+
+- Two members probe. They split the criteria and the files by message before the first
+  probe, and every criterion has one owner.
+- The third member only tries to break the findings of the other two. It re-runs each
+  probe on a fresh copy and checks the claim against the brief.
+- Only an executed result refutes an executed result. An argument never lowers a
+  measured finding.
+- Each member ends with its own matrix and `VERDICT:` line. The seat APPROVEs when all
+  three APPROVE. One REJECT is the seat's REJECT.
+- On a re-review, the members that rejected re-probe the delta. Step 7's rule on carried
+  APPROVEs covers the others.
+
+**Composition brief (step 9, `agent: "oracle"`).** Subject: `git diff main...<feature>`
+plus your glue, judged against the module map. Inputs: the module map, the file-ownership
+map, the seam records, the glue diff, and the premortem report. Tasks:
 
 - `skill://design-review` on the composed diff. Duplicate helpers, shallow seams, and
   seam adapters surface here.
@@ -417,22 +433,31 @@ holds is BLOCKING.
 
 ## Capability allocation
 
-Rank model strength by the cost of silent failure. The tempting default, a strong
-architect with cheaper oracles, is backwards: it guards the visible failure and starves
-the invisible one.
+The strongest model writes the code, and weaker models review it. The two seats run on
+different model families, so that they miss different defects. NEVER run both seats on one
+family.
 
-Every reviewing role is at least as capable as the role whose work it reviews: `@ORACLE`
-is never weaker than `@IMPLEMENTER` or `@AUGUR`.
+This allocation is a trial, started 2027-01-01. It replaces strong oracles over mid-tier
+implementers. Its risk is a false APPROVE, which is invisible. The scripted gate, the
+mutants, and R10's checks do not depend on the reviewer's model, so never cut them to
+save time in the trial. Compare each round with the rounds before the trial: first-review
+APPROVEs, fix rounds, and `escaped-from:` beads. If escapes rise, tell the user and
+propose the old allocation.
 
 | Role | Model | Reason |
 |---|---|---|
-| Oracles | `@ORACLE`, strongest available, generous time budget | A false APPROVE is invisible |
-| Architect (epic mode) | `@ARCHITECT`, strong | Its failures are visible at checkpoints |
-| Implementers | `@IMPLEMENTER`, mid-tier | Their failures surface as REJECTs |
-| implementer-max | `@AUGUR`, from a different model family than `@ORACLE`, never more capable than it | Fix rounds concentrate collateral edits and false claims. A fixer from the reviewer's family shares the reviewer's blind spots. What it adds over `@IMPLEMENTER` is a fresh context, the full verdict history, and license to discard the approach, not model strength |
+| Implementers | `@IMPLEMENTER`, strongest | A defect that is never written needs no reviewer to find it |
+| implementer-max | `@AUGUR`, as strong as `@IMPLEMENTER` | Fix rounds concentrate collateral edits and false claims. It adds a fresh context, the full verdict history, and license to discard the approach |
+| Architect (epic mode) | `@ARCHITECT`, strong | It rules on findings and audits replies |
+| Seat A, composition, premortem | `@ORACLE`, mid-tier | Behavior defects are the ones the cheap seat misses (casebook, R6) |
+| Seat B, doc truth, swarm members | `@ORACLE_B`, cheap, another family than `@ORACLE` | It finds weak tests and false prose at a small part of the cost |
 | Sweepers, scouts, mechanical edits | Cheap (`@SWEEP`) | None can approve. Sweeper output is leads the oracle re-probes |
 
-The defs (`oracle`, `sweeper`, `implementer`, `implementer-max`, `architect`) live in
+A weaker seat raises more false findings. An implementer that contradicts a finding with
+its own probe gets a ruling from you, not a fix round.
+
+`oracle-b` is the `oracle` def on another model; the install step generates it. The defs
+(`oracle`, `oracle-b`, `sweeper`, `implementer`, `implementer-max`, `architect`) live in
 `~/.omp/agent/agents/`, managed by nixos-config. If a def is missing, restore it.
 NEVER substitute `task`.
 

@@ -30,6 +30,10 @@ done < <(find "$src/agents/skills" -type f -print0)
 for f in "$src"/omp/agents/*.md; do
   sync "$f" "$HOME/.omp/agent/agents/$(basename "$f")"
 done
+# Seat B: the oracle def on the ORACLE_B role, as dotfiles.nix generates it.
+sed -e 's/^name: oracle$/name: oracle-b/' -e 's/ORACLE model role/ORACLE_B model role/' \
+  -e 's/"@ORACLE"/"@ORACLE_B"/' "$src/omp/agents/oracle.md" >"$tmp/oracle-b.md"
+sync "$tmp/oracle-b.md" "$HOME/.omp/agent/agents/oracle-b.md"
 sync "$src/omp/roles-overlay.yml" "$HOME/.omp/agent/roles-overlay.yml"
 for f in "$src"/omp/extensions/*.ts; do
   sync "$f" "$HOME/.omp/agent/extensions/$(basename "$f")"

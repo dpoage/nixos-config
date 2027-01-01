@@ -1,6 +1,6 @@
 ---
 description: Every oracle finding rests on a probe the oracle ran, not on reading or reasoning
-agents: [oracle]
+agents: [oracle, oracle-b]
 scope: "text, tool:yield"
 condition:
   - 'BLOCKING|VERDICT'

@@ -181,6 +181,17 @@ Each entry states what happened, its cost, and the rule it shows. An entry marke
 - **Seats tasked differently disagreed usefully** (fleet, "What worked"). One seat ran
   the CI eval step and called it green. The other measured 21.96 GiB peak RSS against a
   7.8 GB runner.
+- **A cheap swarm against strong seats** (sar, 2026-11-24). Three trials on two changes
+  gave cooperating DeepSeek Flash reviewers the briefs that Claude seats had answered.
+  The swarm said REJECT wherever the Claude seats did, for $1.93, $1.15 and $1.18 against
+  $18.87 and $16.69. In trial 1 it found 5 of 8 known findings, mostly weak tests and
+  false prose, and missed the one behavior defect: a drift that needs a disagreement that
+  persists. Once the brief asked for sustained conditions, trials 2 and 3 found it.
+  Members confirmed each other more readily than they challenged, and lowered a measured
+  finding when a partner argued.
+- **A loosened bound that two reviewers saw and none blocked** (sar, 2026-11-25). A slice
+  loosened a claim's energy bound. Two of three swarm members saw it and let it pass
+  because no test went red. The architect caught it.
 
 ## R7: the whole
 

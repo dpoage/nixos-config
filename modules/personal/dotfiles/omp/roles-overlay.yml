@@ -7,26 +7,30 @@
 # .omp/config.yml may still define additional roles (e.g. MUSICIAN).
 #
 # Role contract (oracle-rounds / arbiter-architect skills):
-#   ORACLE      — strongest available; false APPROVE is silent
-#   AUGUR       — fixer from another model family than ORACLE, never more capable;
-#                 writes the fixes ORACLE re-reviews, so they share no blind spots
+#   IMPLEMENTER — strongest; first builds (trial since 2027-01-01, see the
+#                 procedure's Capability allocation)
+#   AUGUR       — as strong as IMPLEMENTER; fix rounds and escalations
 #   ARCHITECT   — strong; failures are visible at arbiter checkpoints
-#   IMPLEMENTER — mid-tier; brief quality substitutes for model strength
+#   ORACLE      — mid-tier; seat A (behavior), composition, premortem
+#   ORACLE_B    — cheap, another model family than ORACLE; seat B, doc truth, and
+#                 the three members of a swarm
 #
 # Fallbacks (retry.fallbackChains) engage only when the primary keeps failing
 # (429s, quota walls, outages); bare entries inherit the failing turn's effort.
-# AUGUR falls back to the ORACLE model, which suspends the cross-family
-# guarantee for the fix rounds that run on it.
+# IMPLEMENTER and AUGUR have none: a weaker author behind weak reviewers is
+# silent, a stopped one is visible. ORACLE_B only changes provider, because a
+# Claude fallback would put both seats on one family. Chains keyed by model
+# (`anthropic/*` in config.yml) still apply and only switch accounts.
 #
 # Thinking levels are fixed, not `auto`: auto resolved to xhigh on ~70% of
-# turns and providers.autoThinkingMaxEffort cannot go below xhigh. GLM-5.3's
-# ladder is low/high/max (no medium), so its roles pin high.
+# turns and providers.autoThinkingMaxEffort cannot go below xhigh. DeepSeek
+# Flash's ladder is low/high/max (no medium), so its role pins high.
 modelRoles:
-  ORACLE: anthropic/claude-opus-5-6:high
-  AUGUR: zai/glm-5.3:high
+  IMPLEMENTER: anthropic/claude-opus-5-6:high
+  AUGUR: anthropic/claude-opus-5-6:high
   ARCHITECT: anthropic/claude-opus-5-6:medium
-  # opencode-go's name for DeepSeek Flash (the deepseek provider's deepseek-flash).
-  IMPLEMENTER: opencode-go/deepseek-v4.1-flash:high
+  ORACLE: anthropic/claude-sonnet-5-6:high
+  ORACLE_B: commandcode/deepseek/deepseek-v4.1-flash:high
   # Fan-out sweepers an oracle spawns per unit x bug family; leads only, the
   # oracle re-runs every candidate. High fan-out, so the cheapest capable model.
   SWEEP: minimax-code/MiniMax-M3:medium
@@ -52,12 +56,11 @@ retry:
   # Walk the chains on outages and 5xx too, not only on quota walls.
   fallbackOn: any
   fallbackChains:
-    AUGUR:
-      - anthropic/claude-opus-5-6
-    IMPLEMENTER:
-      - commandcode/deepseek/deepseek-v4.1-flash
+    IMPLEMENTER: []
+    AUGUR: []
+    ORACLE_B:
+      - opencode-go/deepseek-v4.1-flash
       - deepseek/deepseek-flash
-      - anthropic/claude-sonnet-5-6
     SWEEP: []
     # No fallback: falling back to the authoring model would quietly remove the
     # second opinion. A failed review is visible; a same-model one is not.
@@ -67,6 +70,11 @@ retry:
 # is too low for architects, which run a whole round. omp has no per-agent
 # override (scout/sonic stay capped at 100 internally), so this is global.
 task:
+  # An override outranks the def's `model:`. config.yml holds saved ones that pin
+  # both implementers to DeepSeek; these entries send them back to their roles.
+  agentModelOverrides:
+    implementer: "@IMPLEMENTER"
+    implementer-max: "@AUGUR"
   softRequestBudget: 600
   # arbiter (0) -> architect (1) -> oracle (2) -> sweeper (3): the default cap of 2
   # strips `task` from oracles under an architect, so they could not spawn sweepers.
